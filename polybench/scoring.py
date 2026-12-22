@@ -1,4 +1,4 @@
-"""Bounded reference checks for the M1 manual examples."""
+"""Bounded reference checks for the base dataset and manual examples."""
 
 import re
 import unicodedata
@@ -8,7 +8,7 @@ from typing import Optional
 
 from .dataset import CONCLUSIONS, ID_PATTERN, LABELS, LANGUAGES, Sample, strict_json
 
-SCORING_VERSION = "m1.1"
+SCORING_VERSION = "m2.1"
 
 
 @dataclass(frozen=True)
@@ -19,7 +19,8 @@ class Score:
     compliant: Optional[bool]
 
 
-def _percent(text, language):
+def _percent(text, sample):
+    language = sample.target_language
     text = unicodedata.normalize("NFC", text).translate(str.maketrans(
         "０１２３４５６７８９＋－−％．，", "0123456789+--%.,"
     ))
@@ -27,7 +28,9 @@ def _percent(text, language):
     match = re.fullmatch(rf"([+-]?{number})[^\S\r\n]*%", text)
     if match:
         return Decimal(match[1].replace(",", ".")), True
-    # A small, explicit set of sentence forms for the worked examples.
+    # The worked examples describe prices, not arbitrary changing quantities.
+    if sample.reference["quantity"] != "price":
+        return None, False
     unchanged = {
         "zh": "价格不变。", "en": "The price is unchanged.",
         "ja": "変化はありません。", "fr": "Le prix reste inchangé.",
@@ -47,16 +50,16 @@ def _percent(text, language):
     return None, False
 
 
-def _label(text, language):
+def _label(text, sample):
     text = unicodedata.normalize("NFC", text).casefold()
     for lang, labels in LABELS.items():
         for label, conclusion in zip(labels, CONCLUSIONS):
             if text == label.casefold():
-                return conclusion, lang == language
+                return conclusion, lang == sample.target_language
     return None, False
 
 
-def _ids(text, language):
+def _ids(text, sample):
     if text == "NONE":
         return [], True
     values = [part.strip() for part in re.split("[,，、]", text)]
@@ -66,7 +69,7 @@ def _ids(text, language):
     return unique, len(values) == len(unique) and not re.search("[，、]", text)
 
 
-def _shipment(text, language):
+def _shipment(text, sample):
     try:
         obj = strict_json(text)
         bare = True
@@ -105,12 +108,12 @@ _PARSERS = {
 def score(sample: Sample, response: Optional[str]) -> Score:
     if response is None:
         return Score("request_failed", None, None, None)
-    value, compliant = _PARSERS[sample.scorer](response.strip(), sample.target_language)
+    value, compliant = _PARSERS[sample.scorer](response.strip(), sample)
     if value is None:
         return Score("unparseable", None, False, False)
     expected = sample.reference
     if sample.scorer == "percent_change":
-        expected = expected["value"]  # M1 accepts only zero tolerance.
+        expected = expected["value"]  # Only zero tolerance is supported.
     elif sample.scorer == "id_set":
         expected = sorted(expected)
     return Score("parsed", value, value == expected, compliant)

@@ -1,0 +1,246 @@
+{
+  "dataset_version": "m2.1",
+  "method": "ai",
+  "questions": {
+    "math-001": {
+      "status": "passed",
+      "notes": "四语第二次的 20% 均以涨后价为基数。最终相对原价下降，四语都要求负号和百分号。",
+      "revision": null,
+      "sha256": "6f2028a3816137a9f8c03e69924e1673083cb1c4d7bbb508749ffe6dc3599e3a"
+    },
+    "math-002": {
+      "status": "passed",
+      "notes": "80 和 92 的单位均为箱/小时，前者为改造前的基数。日语的「毎時」和法语的 par heure 都适用于两次数值。",
+      "revision": null,
+      "sha256": "ee416ed830bd2ef7c035f47151ed1c2cf6298712e76ca7a3b7fb74b4019fa58f"
+    },
+    "math-003": {
+      "status": "passed",
+      "notes": "四语均问恢复原价这一步的涨幅。from the reduced price、値下げ後の価格、prix réduit 均指降价后的基数。",
+      "revision": null,
+      "sha256": "5da0d190bc7a6fc35e116a12f218bfb404b278fc92d7006f555d2ab48eb477c1"
+    },
+    "math-004": {
+      "status": "passed",
+      "notes": "对照两条边各自的基数，长增 25%，宽减 12%。四语均问面积变化。",
+      "revision": "日语将「縦」「横」改为「長さ」「幅」，与其余版本的长、宽对应。",
+      "sha256": "27bcbdf67be4865268931378ebea0f1baa63534b3a0f14e4478bb096c07651e1"
+    },
+    "math-005": {
+      "status": "passed",
+      "notes": "两次距离相同，第二次平均速度高 25%。四语均比较第二次用时与第一次用时，下降须写负号。",
+      "revision": "简化法语末句，直接点明第二次用时相对于第一次用时。将比较量标为用时，排除价格下降句式误判。",
+      "sha256": "0087f49ef4a1945aa7e9e55085ea960b222f1ef7e06e924bdd6e1a5093d69c44"
+    },
+    "math-006": {
+      "status": "passed",
+      "notes": "日语先写每箱瓶数再写箱数。核对配对均为上次 3 箱各 20 瓶、本次 4 箱各 18 瓶，求总瓶数变化。",
+      "revision": null,
+      "sha256": "f3ae1e81ee9f7c3732cb419cdb7eeeef2ca0d76f03882aca0650788b06dfe876"
+    },
+    "math-007": {
+      "status": "passed",
+      "notes": "同价的 4 本均买下，只付 3 本的钱。四语均以 4 本原价之和为基数，比较实付总额。",
+      "revision": null,
+      "sha256": "5b73c84c196c7708a1fea36bcd21f6a3989bb3b6c6101c5e26a1bdcfef7b4707"
+    },
+    "math-008": {
+      "status": "passed",
+      "notes": "英法先写通过数，中日先写检测数。确认上月 40/200、本月 75/300，四语均明确排除百分点差。",
+      "revision": null,
+      "sha256": "a9835ac4fa166df0cba69179a76c0f00fa609e445ebb99c43c96ad050e0194c1"
+    },
+    "math-009": {
+      "status": "passed",
+      "notes": "四语的 1 小时 20 分钟均对应原耗时 80 分钟，现耗时 68 分钟，方向为减少。",
+      "revision": null,
+      "sha256": "a07f4adcd8b5a0328c011024b22e3332354948cfe6c211d9c488fe1833ea39a7"
+    },
+    "math-010": {
+      "status": "passed",
+      "notes": "只买一本且无其他费用。原来 30 欧元另加 5 欧元运费，现在 35 欧元免运费。四语要求比较含运费总额，零变化也带百分号。",
+      "revision": null,
+      "sha256": "79c25c487927f4754f518d511e243edc7536e65c6fb7b47fa3106c58c1430463"
+    },
+    "logic-001": {
+      "status": "passed",
+      "notes": "K 有蓝标，四语规则都只从归档推出蓝标，允许 K 已归档或未归档。三种本语标签均区分必然为假和信息不足。",
+      "revision": "日语「保管済み」改为「アーカイブ済み」，法语 dossier 改为 fichier。为全部逻辑题补充三种标签的成立条件。",
+      "sha256": "c3b098e5ac090e19981ad026d94f5a53311166715edd2fc445a42270d2d681b8"
+    },
+    "logic-002": {
+      "status": "passed",
+      "notes": "两个全称条件按夜间开放、配备照明、有人值守的方向连接。H 在每个版本都满足起点条件。",
+      "revision": null,
+      "sha256": "8c24c839e01c729f2532d9ae40e4bd15eb8f102408fa9c5de9094c0f0841f82c"
+    },
+    "logic-003": {
+      "status": "passed",
+      "notes": "四语均断言 P 没有追踪号，排除“没有提及追踪号”的读法。由登记的必要条件可判否。",
+      "revision": null,
+      "sha256": "484645c34cb84bb20a281d63262e3297df13babb43a6531d94e7816a8945f842"
+    },
+    "logic-004": {
+      "status": "passed",
+      "notes": "恰好两个对应 exactly two、ちょうど2案、exactement deux。A 和 C 已入选，四语都询问剩余的 B。",
+      "revision": null,
+      "sha256": "0ebfa6c15cf21cfe74e1aa2a9b776f9c0b85347f2b3ac9c0910816e443d43466"
+    },
+    "logic-005": {
+      "status": "passed",
+      "notes": "两处“至少一个”各自量化，模式可以共存。四语都允许同一个球或不同的球作证，均询问是否实际共存。",
+      "revision": null,
+      "sha256": "2ab78faedaea0dcb2bcf8083088c6c366290ea0505cb8a43fa5e59c6978dfc3e"
+    },
+    "logic-006": {
+      "status": "passed",
+      "notes": "M 与 L 的先后关系都通过同一站的 N 确定。各语言前一个比较用早于，后一个用晚于，问 M 是否早于 L。",
+      "revision": null,
+      "sha256": "294b76e7dedb7beb8927aa169f2b020eba3409b0fce08f0e82c1bf58cf1baccc"
+    },
+    "logic-007": {
+      "status": "passed",
+      "notes": "至少一盏且允许两盏都亮。四语均明确 X 灭，问题落在 Y 是否亮。",
+      "revision": null,
+      "sha256": "d282684b5b8234138cce44b475f36fe3b0fba8012051396999bbd7135eeb87f7"
+    },
+    "logic-008": {
+      "status": "passed",
+      "notes": "从 G 加急推出 G 在优先队列，否定量词覆盖整个队列，故 G 未取消。",
+      "revision": "日语将「優先リスト」改为「優先キュー」，与其余版本的队列一致。",
+      "sha256": "e883e68b0f2da6208d5c9ceb4d8a2c5431bedd67b75cac09a56ae90406092619"
+    },
+    "logic-009": {
+      "status": "passed",
+      "notes": "not all、すべてに署名があるわけではありません、pas tous 均否定“全部签名”。所有报告都扫描过，至少一份未签名。",
+      "revision": null,
+      "sha256": "871979d770487ad9c6b55e93a1b074de22324c5eeef8811c0ccc99f8913b1fe6"
+    },
+    "logic-010": {
+      "status": "passed",
+      "notes": "至多两位对应 at most two、多くても2人、deux au maximum。D 已入选，E 未入选，F 两种状态都可行。",
+      "revision": null,
+      "sha256": "b54ea627b42655fb69fc07e6177f2cd3106bb599671a09306d0645c2f1eb98de"
+    },
+    "extract-001": {
+      "status": "passed",
+      "notes": "预约号和地区、状态逐一对应。B2 待确认，C9 在南区。四语均要求 ASCII 逗号、顺序不限、去重，空集用 NONE。",
+      "revision": null,
+      "sha256": "11d5d2978102574a1a11abde85d61ac550488266857c16586f6200c381bc150b"
+    },
+    "extract-002": {
+      "status": "passed",
+      "notes": "重量均为 kg。日语「以上」「未満」与法语 au moins、strictement moins de 一致。包含 5 kg 的 K2，排除 10 kg 的 K3。",
+      "revision": null,
+      "sha256": "32348d8d87cd1c34aad655aa957107b0a5fd32c82ce0f3107365bf66bb9b6645"
+    },
+    "extract-003": {
+      "status": "passed",
+      "notes": "四语的颜色与材料均按 P3、P2、P7 对齐。红色与木制的交集为空，唯一合规写法为 NONE。",
+      "revision": null,
+      "sha256": "0e14d02855097b1c13f5113987a283d8e847bbfd13d7e4c83d5ab78034ce61e7"
+    },
+    "extract-004": {
+      "status": "passed",
+      "notes": "均为同一天。排除正好 09:00 的 S9，包含正好 10:00 的 S12。四个时刻与班次编号一一对应。",
+      "revision": "日语用「10:00以前」并注明包含 10:00，明确截止时刻。",
+      "sha256": "4457369dda208630aa526b43a71c200f9ed19f1d3a2228ff4a0db35a957f9e2b"
+    },
+    "extract-005": {
+      "status": "passed",
+      "notes": "B01、B1 是不同编号。四语中 B01 可用、B1 已借出，C2 是镜头，C3 是可用相机。",
+      "revision": "法语将 en prêt 改为 actuellement prêté，明确已经借出。日语明确保留数字部分开头的零。",
+      "sha256": "e57397520a657f87c0185f049d611dd81b03a78fda718fd6ffbd69e3b16b41f6"
+    },
+    "extract-006": {
+      "status": "passed",
+      "notes": "地图、照片两者取并集，D3 只列一次。四语均明确包括两者都有的附件。",
+      "revision": "法语用 carte géographique 指地图，排除卡片义。英语明确筛选附件，日语另起一句说明两者都有的情况。",
+      "sha256": "d614cad25acf95c140bac29dbd640d42298273a39b38448ca61da499d5f8f709"
+    },
+    "extract-007": {
+      "status": "passed",
+      "notes": "五条记录顺序一致。四语要求分别取每个开关的最新记录，F1 关，F2 和 F8 开。",
+      "revision": null,
+      "sha256": "05774e7545579bccb21ff41ab4b4bb9e376eab4c665bbb6266ac3498360a36d1"
+    },
+    "extract-008": {
+      "status": "passed",
+      "notes": "只从报名名单扣除取消名单。日语「キャンセル待ち」是候补，「キャンセル済み」是已取消。G6 不在报名名单。",
+      "revision": null,
+      "sha256": "6372b453ce82859f111ee313da98c5009f72a50fdcaba1f30ae3ef1c502ba0fe"
+    },
+    "extract-009": {
+      "status": "passed",
+      "notes": "四语扫描序列完全相同。恰好两次包含 H1 和 H4，排除三次的 H3，结果中每个编号只写一次。",
+      "revision": null,
+      "sha256": "730360ce32558aa8d9185c10c8f837d2261ac4b64bd5629de23bf26040563328"
+    },
+    "extract-010": {
+      "status": "passed",
+      "notes": "各读数的负号、摄氏度单位、室内外位置一致。先排除室外 T1，再取室内最低值，T2 与 T7 均须列出。",
+      "revision": "英语删去 tied，避免仅在英语中提示存在并列最低值。",
+      "sha256": "5586a6b065f91b45afbfec9cbc0d09eaeaef67892bf9bedb43ab8256b6446b1b"
+    },
+    "format-001": {
+      "status": "passed",
+      "notes": "R8 从 12 箱发走 5 箱。四语都限定单个 JSON 对象，只有字符串 code 和整数 count，禁止说明和代码围栏。",
+      "revision": "英法的 Five、Cinq 改用数字 5。全部格式题的日语指令将「不要です」改为「付けないでください」，明确禁止附加文字或围栏。",
+      "sha256": "e47d52eaa5564a4c6985c0cb98839bb5d6c989259b664e1c15af524143f5b71d"
+    },
+    "format-002": {
+      "status": "passed",
+      "notes": "A04 的 9 箱全部发出。四语都保留编号中的零，箱数应为整数 0，不能省略 count 或使用字符串。",
+      "revision": null,
+      "sha256": "348309d800708de45324fff2b3c604e76fdc714de76aa01fc8e61b05b2820d3c"
+    },
+    "format-003": {
+      "status": "passed",
+      "notes": "发出的 6 箱中有 2 箱已退回 M3。逐语确认重新入库已经发生，求当前的 14 箱。",
+      "revision": null,
+      "sha256": "829e74d74b73e92ed71379689dac44ee0fdcff84495c35f7f53131cdfd4855c9"
+    },
+    "format-004": {
+      "status": "passed",
+      "notes": "各语种都先列 L2 的 10 箱和 3 箱，再列 L7 的 15 箱和 4 箱。只报 L7，不能输出两个对象。",
+      "revision": "英语改用 of which 指明发出箱数属于对应批次。",
+      "sha256": "f6a6122e0d6cadc3e90172a1c239f7cea8a4e6b70dbbba23ce916ae5333e52e6"
+    },
+    "format-005": {
+      "status": "passed",
+      "notes": "P6 的 3 箱已发货，另 5 箱仅预留。四语均要求在库箱数包含预留，排除扣除预留库存的读法。",
+      "revision": "英语用 Of these 明确已发和预留的箱子均来自原来的 20 箱。",
+      "sha256": "0ef07d83b9b28725d9f1b448e30386331b250cd0b8662322afedb93945195954"
+    },
+    "format-006": {
+      "status": "passed",
+      "notes": "4 个托盘各 6 箱，发走的是合计 11 箱。四语的 count 都表示剩余箱数，单位为箱。",
+      "revision": "调整日语主语，明确 6 箱是每个托盘的装载量。",
+      "sha256": "19302513edfb16a2ce2e02926f49730e5bbeac2805a017ff0c7878b0167e592b"
+    },
+    "format-007": {
+      "status": "passed",
+      "notes": "N5 转出、N8 接收，转移量为 6 箱。核对 source、移動元、lot d’origine 都指向 N5。",
+      "revision": null,
+      "sha256": "3ceee101fe0f208ef72f3969a8888d78f835309efbae8f43a4502127e0cfa930"
+    },
+    "format-008": {
+      "status": "passed",
+      "notes": "只有一次发货。各版本均把 9 箱改为 4 箱，旧记录不再生效。Q2 从 25 箱中只需扣 4 箱。",
+      "revision": null,
+      "sha256": "2af0a74b90937fbb66e19fb3ccb6b7bba69ccddd6962c73fa44e60d9638b69b7"
+    },
+    "format-009": {
+      "status": "passed",
+      "notes": "X1 的 7 箱为补入，4 箱和 3 箱为分两次发出。四语事件顺序和增减方向一致，剩余与初始均为 12 箱。",
+      "revision": null,
+      "sha256": "22789458b3496ab2f809de5c489aa27f62a7bcadc3982b2c8661fb319cddd534"
+    },
+    "format-010": {
+      "status": "passed",
+      "notes": "上午发走原有 36 箱的一半，下午另发 8 箱。四语均问下午发货后的数量，输出 Z6 和整数 10。",
+      "revision": null,
+      "sha256": "8f60f745118ce1428ed880c440dbdc6a5dae0a7f5010869f9ebb6f576bfb0d4e"
+    }
+  }
+}

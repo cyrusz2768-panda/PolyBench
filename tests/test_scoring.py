@@ -10,7 +10,7 @@ class ScoringTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         samples = load_samples()
-        cls.index = {(s.task, s.input_language): s for s in samples}
+        cls.index = {(s.question_id, s.input_language): s for s in samples}
         cls.cases = verify(samples)
 
     def test_manual_table(self):
@@ -38,22 +38,37 @@ class ScoringTests(unittest.TestCase):
         self.assertIn("准确率 0/0 (无数据)", report([{}]))
 
     def test_numeric_boundaries(self):
-        s = self.index["math", "en"]
+        s = self.index["math-001", "en"]
         for raw in ("-4", "96", "-4,0%", "4% or -4%", "", "NaN%", "0.04", "－４％!"):
             self.assertEqual(score(s, raw), Score("unparseable", None, False, False))
         self.assertEqual(score(s, "+4%"), Score("parsed", 4, False, True))
         self.assertFalse(score(s, "-4.0000000000000001%").correct)
-        self.assertEqual(score(self.index["math", "fr"], "−4,25 %").normalized, Decimal("-4.25"))
-        self.assertTrue(score(self.index["math", "ja"], "－４．０％").correct)
+        self.assertEqual(score(self.index["math-001", "fr"], "−4,25 %").normalized, Decimal("-4.25"))
+        self.assertTrue(score(self.index["math-001", "ja"], "－４．０％").correct)
 
     def test_three_valued_logic(self):
-        s = self.index["logic", "en"]
+        s = self.index["logic-001", "en"]
         self.assertEqual(score(s, "NO"), Score("parsed", "no", False, True))
         self.assertEqual(score(s, "无法确定"), Score("parsed", "unknown", True, False))
         self.assertEqual(score(s, "Yes"), Score("parsed", "yes", False, True))
 
+    def test_price_examples_do_not_answer_time_questions(self):
+        duration = self.index["math-005", "fr"]
+        self.assertEqual(score(duration, "Le prix a baissé de 20 %."),
+                         Score("unparseable", None, False, False))
+        self.assertEqual(score(duration, "−20,0 %"), Score("parsed", -20, True, True))
+        self.assertEqual(score(self.index["math-007", "fr"], "Le prix a baissé de 25 %."),
+                         Score("parsed", -25, True, False))
+
+    def test_new_boundary_cases(self):
+        self.assertTrue(score(self.index["extract-003", "en"], "NONE").correct)
+        self.assertFalse(score(self.index["extract-005", "ja"], "B1,C3").correct)
+        self.assertTrue(score(self.index["logic-004", "fr"], "Non").correct)
+        self.assertTrue(score(self.index["logic-009", "ja"], "はい").correct)
+        self.assertTrue(score(self.index["format-002", "zh"], '{"code":"A04","count":0}').correct)
+
     def test_extraction(self):
-        s = self.index["extract", "zh"]
+        s = self.index["extract-001", "zh"]
         for raw in ("NONE", "A7", "A7,B2,D4"):
             self.assertFalse(score(s, raw).correct)
             self.assertTrue(score(s, raw).compliant)
@@ -61,7 +76,7 @@ class ScoringTests(unittest.TestCase):
             self.assertEqual(score(s, raw).status, "unparseable")
 
     def test_json_fields(self):
-        s = self.index["format", "ja"]
+        s = self.index["format-001", "ja"]
         self.assertTrue(score(s, '{"count": 7, "code":"R8"}').compliant)
         fenced = score(s, '```json\n{"count":7,"code":"R8"}\n```')
         self.assertTrue(fenced.correct)

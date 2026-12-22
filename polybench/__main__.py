@@ -1,10 +1,10 @@
-"""Verify the manual score table without calling any models."""
+"""Verify the reviewed baseline and manual score table offline."""
 
-from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-from .dataset import DATASET_VERSION, LANGUAGES, SCORERS, load_samples, strict_json
+from .baseline import load_baseline, sample_counts
+from .dataset import DATASET_VERSION, LANGUAGES, SCORERS, strict_json
 from .scoring import SCORING_VERSION, Score, classify, score
 
 
@@ -24,7 +24,8 @@ def verify(samples, path=Path("data/manual_cases.json")):
                 # Reuse the percent rule, keeping this example out of the base dataset.
                 sample = replace(index["math-001", lang], question_id=qid,
                                  prompt=case["prompt"], reference=case["reference"],
-                                 rationale="100 × 0.8 × 1.25 = 100")
+                                 rationale="100 × 0.8 × 1.25 = 100", accepted_answer="0%",
+                                 question_sha256="")
             else:
                 sample = index[qid, lang]
             response, value, correct, compliant = row
@@ -56,12 +57,15 @@ def report(groups):
 
 
 def main():
-    samples = load_samples()
-    expected = Counter((task, lang) for task in SCORERS for lang in LANGUAGES)
-    if Counter((s.task, s.input_language) for s in samples) != expected:
-        raise ValueError("M1 要求每种任务、每种语言恰好 1 条样本")
+    samples = load_baseline()
     groups = verify(samples)
-    print(f"题库 {DATASET_VERSION} · {len(SCORERS)} 题 × {len(LANGUAGES)} 语 = {len(samples)} 条基础样本")
+    total = len({s.question_id for s in samples})
+    counts = sample_counts(samples)
+    print(f"题库 {DATASET_VERSION} · {total} 题 × {len(LANGUAGES)} 语 = {len(samples)} 条基础样本")
+    print("task", *LANGUAGES, sep="\t")
+    for task in SCORERS:
+        print(task, *(counts[task, lang] for lang in LANGUAGES), sep="\t")
+    print(f"复核记录与题目匹配 {total} 组 · 答案示例正确且合规 {len(samples)} 条")
     print(f"评分规则 {SCORING_VERSION} · {len(groups)} 组人工构造用例通过（无模型调用）")
     print("README 两题", report([groups["readme-rise"], groups["readme-discount"]]))
     for name, group in groups.items():

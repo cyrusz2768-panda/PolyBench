@@ -1,6 +1,6 @@
 {
-  "dataset_version": "m1.1",
-  "scoring_version": "m1.1",
+  "dataset_version": "m2.1",
+  "scoring_version": "m2.1",
   "cases": [
     {
       "id": "readme-rise",
@@ -17,7 +17,7 @@
       "id": "readme-discount",
       "question_id": "readme-only-discount",
       "prompt": "先打八折，再涨价 25%，相对原价变化百分之几？",
-      "reference": {"value": 0, "unit": "percent", "tolerance": 0},
+      "reference": {"value": 0, "unit": "percent", "tolerance": 0, "quantity": "price"},
       "expected_group": "divergent",
       "rows": {
         "zh": ["+5%", 5, false, true],

@@ -20,23 +20,25 @@ class DatasetTests(unittest.TestCase):
 
     def test_base_matrix(self):
         samples = load_samples()
-        expected = Counter((task, lang)
-                           for task in ("math", "logic", "extract", "format")
-                           for lang in ("zh", "en", "ja", "fr"))
+        expected = {(task, lang): 10 for task in ("math", "logic", "extract", "format")
+                    for lang in ("zh", "en", "ja", "fr")}
         self.assertEqual(Counter((s.task, s.input_language) for s in samples), expected)
-        self.assertEqual(len({s.question_id for s in samples}), 4)
+        self.assertEqual(len(samples), 160)
+        self.assertEqual(len({s.question_id for s in samples}), 40)
+        self.assertEqual(len({(s.question_id, s.input_language) for s in samples}), 160)
+        groups = {}
         for s in samples:
             self.assertEqual(s.target_language, s.input_language)
             self.assertEqual(s.mode, "base")
             self.assertEqual(s.request_text, f"{s.prompt}\n{s.instruction}")
-            for other in samples:
-                if s.question_id == other.question_id:
-                    self.assertEqual(s.reference, other.reference)
-                    self.assertEqual(s.scorer, other.scorer)
+            first = groups.setdefault(s.question_id, s)
+            self.assertEqual(s.reference, first.reference)
+            self.assertEqual(s.scorer, first.scorer)
+            self.assertEqual(s.question_sha256, first.question_sha256)
 
     def test_missing_or_empty_translation(self):
-        for field in ("prompts", "instructions"):
-            for value in (None, "", "  "):
+        for field in ("prompts", "instructions", "accepted_answers"):
+            for value in (None, "", "  ", 42):
                 row = json.loads(self.line)
                 if value is None:
                     del row[field]["fr"]
@@ -58,9 +60,10 @@ class DatasetTests(unittest.TestCase):
         for field, value in [
             ("dataset_version", "future"), ("question_id", "logic-001"),
             ("scorer", "id_set"), ("rationale", ""),
-            ("reference", {"value": True, "unit": "percent", "tolerance": 0}),
-            ("reference", {"value": -4, "unit": "ratio", "tolerance": 0}),
-            ("reference", {"value": -4, "unit": "percent", "tolerance": 1}),
+            ("reference", {**self.row["reference"], "value": True}),
+            ("reference", {**self.row["reference"], "unit": "ratio"}),
+            ("reference", {**self.row["reference"], "tolerance": 1}),
+            ("reference", {**self.row["reference"], "quantity": "unknown"}),
         ]:
             with self.subTest(field=field, value=value), self.assertRaises(ValueError):
                 self.load(json.dumps({**self.row, field: value}))
@@ -69,3 +72,15 @@ class DatasetTests(unittest.TestCase):
         for text in ("", "{", "null", self.line + "\n{}"):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 self.load(text)
+
+    def test_invalid_task_specific_reference(self):
+        rows = {q["task"]: q for q in map(json.loads, Path("data/questions.jsonl")
+                                          .read_text(encoding="utf-8").splitlines())}
+        for task, ref in [
+            ("logic", "maybe"), ("logic", True),
+            ("extract", ["A1", "A1"]), ("extract", ["a1"]), ("extract", "NONE"),
+            ("format", {"code": "X1", "count": -1}), ("format", {"code": "X1", "count": True}),
+            ("format", {"code": " ", "count": 1}), ("format", {"code": "X1", "count": "1"}),
+        ]:
+            with self.subTest(ref=ref), self.assertRaisesRegex(ValueError, "标准答案"):
+                self.load(json.dumps({**rows[task], "reference": ref}))
