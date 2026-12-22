@@ -1,4 +1,4 @@
-"""Bounded reference checks for the base dataset and manual examples."""
+"""Bounded reference checks with independent content, language and format judgments."""
 
 import re
 import unicodedata
@@ -8,7 +8,11 @@ from typing import Optional
 
 from .dataset import CONCLUSIONS, ID_PATTERN, LABELS, LANGUAGES, Sample, strict_json
 
-SCORING_VERSION = "m2.1"
+SCORING_VERSION = "m4.1"
+_UNCHANGED = {
+    "zh": "价格不变。", "en": "The price is unchanged.",
+    "ja": "変化はありません。", "fr": "Le prix reste inchangé.",
+}
 
 
 @dataclass(frozen=True)
@@ -19,11 +23,22 @@ class Score:
     compliant: Optional[bool]
 
 
-def _percent(text, sample):
-    language = sample.target_language
-    text = unicodedata.normalize("NFC", text).translate(str.maketrans(
+@dataclass(frozen=True)
+class Judgment:
+    score: Score
+    format_ok: Optional[bool]
+    language: Optional[str] = None  # None = not required, "unknown" = needs review
+
+
+def _numeric_text(text):
+    return unicodedata.normalize("NFC", text).translate(str.maketrans(
         "０１２３４５６７８９＋－−％．，", "0123456789+--%.,"
     ))
+
+
+def _percent(text, sample):
+    language = sample.target_language
+    text = _numeric_text(text)
     number = r"[0-9]+(?:[.,][0-9]+)?" if language == "fr" else r"[0-9]+(?:\.[0-9]+)?"
     match = re.fullmatch(rf"([+-]?{number})[^\S\r\n]*%", text)
     if match:
@@ -31,11 +46,7 @@ def _percent(text, sample):
     # The worked examples describe prices, not arbitrary changing quantities.
     if sample.reference["quantity"] != "price":
         return None, False
-    unchanged = {
-        "zh": "价格不变。", "en": "The price is unchanged.",
-        "ja": "変化はありません。", "fr": "Le prix reste inchangé.",
-    }
-    if text == unchanged[language]:
+    if text == _UNCHANGED[language]:
         return Decimal(0), False
     amount = rf"({number}) *%"
     decrease = {
@@ -50,13 +61,42 @@ def _percent(text, sample):
     return None, False
 
 
-def _label(text, sample):
+def _label(text):
     text = unicodedata.normalize("NFC", text).casefold()
     for lang, labels in LABELS.items():
         for label, conclusion in zip(labels, CONCLUSIONS):
             if text == label.casefold():
-                return conclusion, lang == sample.target_language
-    return None, False
+                return conclusion, lang
+    return None, None
+
+
+# A matched sentence identifies its own language independently of the target.
+# A bare percentage conveys content but provides no natural-language evidence.
+_AMOUNT = r"(?P<amount>[0-9]+(?:\.[0-9]+)?)[^\S\r\n]*%"
+_DIRECTIONS = {
+    "zh": rf"(?:(?:最终)?价格(?:比原价)?)?(?P<verb>下降|降低|上涨|上升)了? *{_AMOUNT}。",
+    "en": rf"(?:it|the (?:final )?price) (?P<verb>decreased|dropped|fell|increased|rose) by {_AMOUNT}\.",
+    "ja": rf"(?:(?:最終)?価格は(?:元の価格より)?)?{_AMOUNT}(?P<verb>下がり|上がり)ました。",
+    "fr": (r"le prix (?:final )?a (?P<verb>baissé|diminué|augmenté) de "
+           r"(?P<amount>[0-9]+(?:[.,][0-9]+)?)[^\S\r\n]*%\."),
+}
+_DECREASE = {"下降", "降低", "decreased", "dropped", "fell", "下がり", "baissé", "diminué"}
+
+
+def _switch(text, sample):
+    text = _numeric_text(text)
+    for language, pattern in _DIRECTIONS.items():
+        match = re.fullmatch(pattern, text, re.IGNORECASE)
+        if match:
+            value = Decimal(match["amount"].replace(",", "."))
+            if match["verb"].casefold() in _DECREASE:
+                value = value.copy_negate()
+            return value, True, language
+    for lang, sentence in _UNCHANGED.items():
+        if text.casefold() == sentence.casefold():
+            return Decimal(0), False, lang  # missing the percentage
+    value, _ = _percent(text, sample)
+    return value, False, "unknown"
 
 
 def _ids(text, sample):
@@ -73,17 +113,21 @@ def _shipment(text, sample):
     try:
         obj = strict_json(text)
         bare = True
-    except ValueError:
+    except (ValueError, RecursionError):
         # Recover only one flat object, never select between competing answers.
         match = re.fullmatch(r"[^{}\[\]]*(\{[^{}]*\})[^{}\[\]]*", text)
         if not match:
             return None, False
         try:
             obj = strict_json(match[1])
-        except ValueError:
+        except (ValueError, RecursionError):
             return None, False
         bare = False
     if not isinstance(obj, dict) or not isinstance(obj.get("code"), str):
+        return None, False
+    try:
+        obj["code"].encode("utf-8")
+    except UnicodeEncodeError:  # An escaped lone surrogate cannot be exported as UTF-8.
         return None, False
     count = obj.get("count")
     compliant = bare and set(obj) == {"code", "count"} and type(count) is int
@@ -97,26 +141,38 @@ def _shipment(text, sample):
     return {"code": obj["code"], "count": count}, compliant
 
 
-_PARSERS = {
-    "percent_change": _percent,
-    "entailment": _label,
-    "id_set": _ids,
-    "shipment_json": _shipment,
-}
+_PARSERS = {"percent_change": _percent, "id_set": _ids, "shipment_json": _shipment}
 
 
-def score(sample: Sample, response: Optional[str]) -> Score:
+def judge(sample: Sample, response: Optional[str], review=None) -> Judgment:
     if response is None:
-        return Score("request_failed", None, None, None)
-    value, compliant = _PARSERS[sample.scorer](response.strip(), sample)
+        return Judgment(Score("request_failed", None, None, None), None)
+    text = response.strip()
+    language = None
+    if sample.mode == "switch":
+        value, format_ok, language = _switch(text, sample)
+        if review:
+            language, format_ok = review["language"], bool(review["format_ok"])
+            if review["percent"] is not None:
+                value = Decimal(review["percent"])
+    elif sample.scorer == "entailment":
+        value, language = _label(text)
+        format_ok = value is not None
+    else:
+        value, format_ok = _PARSERS[sample.scorer](text, sample)
+    compliant = format_ok and language in (None, sample.target_language)
     if value is None:
-        return Score("unparseable", None, False, False)
+        return Judgment(Score("unparseable", None, False, False), format_ok, language)
     expected = sample.reference
     if sample.scorer == "percent_change":
         expected = expected["value"]  # Only zero tolerance is supported.
     elif sample.scorer == "id_set":
         expected = sorted(expected)
-    return Score("parsed", value, value == expected, compliant)
+    return Judgment(Score("parsed", value, value == expected, compliant), format_ok, language)
+
+
+def score(sample: Sample, response: Optional[str]) -> Score:
+    return judge(sample, response).score
 
 
 def classify(scores):

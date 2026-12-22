@@ -49,6 +49,18 @@ CREATE TABLE IF NOT EXISTS attempts (
     PRIMARY KEY(request_id, attempt_no)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_final ON attempts(request_id) WHERE is_final = 1;
+CREATE TABLE IF NOT EXISTS reviews (
+    review_id INTEGER PRIMARY KEY,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    request_id INTEGER NOT NULL,
+    attempt_no INTEGER NOT NULL,
+    scoring_version TEXT NOT NULL,
+    language TEXT NOT NULL,
+    format_ok INTEGER NOT NULL CHECK(format_ok IN (0, 1)),
+    percent TEXT,
+    reason TEXT NOT NULL,
+    FOREIGN KEY(request_id, attempt_no) REFERENCES attempts(request_id, attempt_no)
+);
 CREATE VIEW IF NOT EXISTS trace AS
     SELECT runs.*, request_id, question_id, question_sha256, task, mode,
            input_language, target_language, round_no, input_text, attempt_no,
@@ -163,3 +175,40 @@ def results(db, run_id, *, attempts=False):
     view = "trace" if attempts else "final_results"
     return db.execute(f"SELECT * FROM {view} WHERE run_id = ? ORDER BY request_id, attempt_no",
                       (run_id,))
+
+
+def evaluation_rows(db, run_id):
+    """Keep unanswered requests and count attempts without duplicating final rows."""
+    return db.execute("""
+        SELECT r.*, f.attempt_no, f.status, f.actual_model, f.output_text, f.elapsed_ms,
+               f.input_tokens, f.output_tokens, f.finish_reason,
+               (SELECT COUNT(*) FROM attempts a WHERE a.request_id = r.request_id) AS attempts
+        FROM requests r LEFT JOIN attempts f ON f.request_id = r.request_id AND f.is_final = 1
+        WHERE r.run_id = ? ORDER BY r.request_id
+    """, (run_id,))
+
+
+def reviews(db, run_id, version):
+    # Reports must also work on read-only M3 databases.
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reviews'").fetchone():
+        return {}
+    history = {}
+    for row in db.execute("""
+        SELECT v.* FROM reviews v JOIN requests USING(request_id)
+        WHERE run_id = ? AND scoring_version = ? ORDER BY review_id
+    """, (run_id, version)):
+        history.setdefault((row["request_id"], row["attempt_no"]), []).append(dict(row))
+    return history
+
+
+def add_review(db, run_id, request_id, version, language, format_ok, percent, reason):
+    with db:
+        cursor = db.execute("""
+            INSERT INTO reviews(request_id, attempt_no, scoring_version, language, format_ok,
+                                percent, reason)
+            SELECT request_id, attempt_no, ?, ?, ?, ?, ? FROM final_results
+            WHERE run_id = ? AND request_id = ? AND mode = 'switch'
+                  AND status = 'ok' AND output_text IS NOT NULL
+        """, (version, language, format_ok, percent, reason, run_id, request_id))
+        if cursor.rowcount != 1:
+            raise ValueError("需要本次运行中已收到回答的切换实验请求编号")

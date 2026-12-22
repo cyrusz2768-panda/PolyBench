@@ -3,7 +3,8 @@ from decimal import Decimal
 
 from polybench.__main__ import report, verify
 from polybench.dataset import load_samples
-from polybench.scoring import Score, classify, score
+from polybench.metrics import Case, aggregate
+from polybench.scoring import Judgment, Score, classify, score
 
 
 class ScoringTests(unittest.TestCase):
@@ -25,6 +26,22 @@ class ScoringTests(unittest.TestCase):
         for lang in ("zh", "en", "ja", "fr"):
             self.assertEqual(sum(group[lang].correct for group in groups), 1)
         self.assertEqual(report(groups), "准确率 4/8 (50%)，四语一致率 0/2 (0%)，题组覆盖率 2/2 (100%)")
+
+    def test_manual_groups_through_run_metrics(self):
+        # Each manual scenario is an independent group even when it reuses a question.
+        cases = []
+        for name, scores in self.cases.items():
+            for lang, result in scores.items():
+                row = dict(mode="base", round_no=1, question_id=name, input_language=lang,
+                           target_language=lang, attempts=1, elapsed_ms=10,
+                           input_tokens=None, output_tokens=None)
+                cases.append(Case(row, Judgment(result, result.compliant)))
+        summary, = aggregate(cases)["rounds"]
+        self.assertEqual(summary["groups"], {"all_correct": 4, "consistent_wrong": 1,
+                                             "divergent": 3, "undetermined": 2})
+        for key, n, d in [("accuracy", 28, 39), ("compliance", 21, 39), ("consistency", 5, 8),
+                          ("group_coverage", 8, 10), ("coverage", 39, 40)]:
+            self.assertEqual(summary[key], {"numerator": n, "denominator": d, "value": n/d})
 
     def test_missing_and_failed_answers(self):
         self.assertIn("准确率 3/4 (75%)", report([self.cases["unparseable"]]))
@@ -90,3 +107,8 @@ class ScoringTests(unittest.TestCase):
                     '[{"count":7,"code":"R8"}]', '{"count":7,"code":null}'):
             with self.subTest(raw=raw):
                 self.assertEqual(score(s, raw).status, "unparseable")
+
+    def test_invalid_nested_json_cannot_break_reporting(self):
+        s = self.index["format-001", "en"]
+        for raw in ('[' * 2000 + ']' * 2000, r'{"code":"\ud800","count":7}'):
+            self.assertEqual(score(s, raw).status, "unparseable")

@@ -6,8 +6,9 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from . import runner, storage
+from . import report, runner, storage
 from .dataset import LANGUAGES
+from .experiments import MODES
 from .providers import redact
 
 
@@ -29,7 +30,8 @@ def parser():
     run.add_argument("--provider", choices=("mock", "ollama", "openai"), default="mock")
     run.add_argument("--model", help="真实服务必须指定模型版本")
     run.add_argument("--question", help="仅运行指定题号")
-    run.add_argument("--language", choices=LANGUAGES, help="仅运行指定语言")
+    run.add_argument("--language", choices=LANGUAGES, help="筛选基础或对照题干的语言")
+    run.add_argument("--mode", choices=MODES, default="base", help="实验模式，默认 base")
     run.add_argument("--rounds", type=int, default=1)
     run.add_argument("--temperature", type=float, default=0)
     run.add_argument("--max-tokens", type=int, default=128)
@@ -41,6 +43,15 @@ def parser():
     commands.add_parser("status", parents=[common], help="查看进度和错误统计")
     export = commands.add_parser("export", parents=[common], help="输出最终结果 JSONL")
     export.add_argument("--attempts", action="store_true", help="改为导出所有尝试")
+    results = commands.add_parser("report", parents=[common], help="离线判分，按运行分别统计")
+    results.add_argument("others", nargs="*", help="其他运行编号")
+    results.add_argument("--json", action="store_true", help="输出含逐条判定和错误索引的 JSON 数组")
+    review = commands.add_parser("review", parents=[common], help="追加切换实验人工复核依据")
+    review.add_argument("request_id", type=int)
+    review.add_argument("--language", required=True, choices=report.REVIEW_LANGUAGES, help="实际回答语言")
+    review.add_argument("--format", required=True, choices=("pass", "fail"), help="完整句及方向与百分比要求")
+    review.add_argument("--percent", help="复核后的百分数，例如 -4，省略则沿用自动解析值")
+    review.add_argument("--reason", required=True, help="不含敏感信息的复核依据")
     return cli
 
 
@@ -56,16 +67,38 @@ def _start(db, args):
         rpm=args.rpm if args.rpm is not None else (0 if mock else 60),
     )
     return runner.start(db, args.run_id, config, question=args.question, language=args.language,
-                        rounds=args.rounds, stop_after=args.stop_after)
+                        mode=args.mode, rounds=args.rounds, stop_after=args.stop_after)
+
+
+def _redacted(value):
+    if isinstance(value, dict):
+        return {k: _redacted(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_redacted(v) for v in value]
+    return redact(value) if isinstance(value, str) else value
 
 
 def main(argv=None):
     args = parser().parse_args(argv)
-    write = args.command in ("run", "resume")
+    write = args.command in ("run", "resume", "review")
     try:
-        if write and args.stop_after is not None and args.stop_after < 1:
+        if args.command in ("run", "resume") and args.stop_after is not None and args.stop_after < 1:
             raise ValueError("--stop-after 需要正整数")
         with storage.database(args.db, write=write) as db:
+            if args.command == "review":
+                report.review(db, args.run_id, args.request_id, args.language, args.format == "pass",
+                              args.percent, args.reason)
+                print(f"已追加请求 {args.request_id} 的复核记录")
+                return 0
+            if args.command == "report":
+                reports = [report.build(db, name) for name in [args.run_id, *args.others]]
+                if args.json:
+                    print(json.dumps(_redacted(reports), ensure_ascii=False))
+                else:
+                    for result in reports:
+                        for line in report.render(result):
+                            print(redact(line))
+                return 0
             if args.command == "run":
                 stats = _start(db, args)
             elif args.command == "resume":
@@ -74,8 +107,7 @@ def main(argv=None):
                 stats = storage.progress(db, args.run_id)
             if args.command == "export":
                 for row in storage.results(db, args.run_id, attempts=args.attempts):
-                    data = {k: redact(v) if isinstance(v, str) else v for k, v in dict(row).items()}
-                    print(json.dumps(data, ensure_ascii=False))
+                    print(json.dumps(_redacted(dict(row)), ensure_ascii=False))
                 return 0
             counts = storage.status_counts(db, args.run_id)
             print(f"{redact(args.run_id)} · 已结束 {stats['finished']}/{stats['planned']} · "

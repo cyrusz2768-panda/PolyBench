@@ -6,6 +6,7 @@ from dataclasses import dataclass, fields, replace
 
 from . import providers, storage
 from .baseline import load_baseline
+from .experiments import expand
 from .providers import redact
 
 RETRYABLE = {"timeout", "rate_limit", "server_error", "network_error"}
@@ -38,15 +39,13 @@ class Config:
             raise ValueError("无效模型版本")
 
 
-def start(db, run_id, config, *, question=None, language=None, rounds=1, stop_after=None):
+def start(db, run_id, config, *, question=None, language=None, mode="base", rounds=1, stop_after=None):
     config.validate()
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}", run_id) or redact(run_id) != run_id:
         raise ValueError("无效运行编号")
     if storage.get_run(db, run_id):
         raise ValueError("运行编号已存在，请使用 resume 或更换编号")
-    samples = [s for s in load_baseline()
-               if (question is None or s.question_id == question)
-               and (language is None or s.input_language == language)]
+    samples = expand(load_baseline(), mode, question, language)
     if not samples or rounds < 1:
         raise ValueError("没有符合条件的样本或轮数不足")
     if len(samples) * rounds > config.max_calls:

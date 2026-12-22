@@ -1,4 +1,4 @@
-# M3 模型调用与请求追踪
+# 模型调用、请求追踪与离线判分
 
 [项目简介](README.md) · [验收清单](ROADMAP.md) · [题库与评分规范](SCORING.md)
 
@@ -19,6 +19,74 @@ python3 -m unittest discover -v
 第一次应看到 `63/160`，两次续跑都应显示 `160/160` 和 `尝试 160`。默认模拟器 `mock-v1` 固定返回 `-4%`，仅用于验证流程。两份 JSONL 各有 160 行。发生重试时，第二份还会保留中间尝试。
 
 每个数据库内运行编号唯一，重跑实验请换新编号。`run` 会先[校验题库及复核记录](polybench/baseline.py)，一次写入完整计划，随后按轮次、题库顺序和语言顺序执行。每次独立请求只包含题干、换行和作答要求。标准答案、合规示例、解题依据与判分规则留在本地。
+
+## 对照实验与离线报告
+
+只需添加 `--mode`。默认 `base` 保留原来的 160 条计划。下表列出一个模型每轮、不筛题时的[完整设计](polybench/experiments.py)。
+
+| 模式 | 计划 | 保持不变的条件 |
+| --- | ---: | --- |
+| `base` | 160 | 每题四语各一条，输入与目标语言相同 |
+| `switch` | 16 | `math-001` 每种题干语言配 1 条同语对照和 3 条跨语实验。只替换指令中的目标语言名称，都要求用一个完整句子说明方向和百分比 |
+| `mixed` | 8 | 四类任务各取第 1 题，逐句对齐中文对照与四语混合题。事实、顺序、求解目标和中文输出要求相同。数学题两侧都给出原价 100 元 |
+| `all` | 184 | 三种模式共用同一运行的模型、题库、参数和限制，分别判分 |
+
+`--question` 筛选题号。`--language` 筛选基础或对照题干的语言，保留整组配对。混合题的对照为中文，指定其他语言时不选混合题。选择结果为空或计划超出 `--max-calls` 时，整批在连接前退出。
+
+```bash
+python3 -m polybench run paired --mode all --rounds 2 --max-calls 368
+python3 -m polybench report paired
+python3 -m polybench report paired --json > .polybench/paired.json
+python3 -m polybench run switch-zh --mode switch --language zh
+python3 -m polybench run mixed-logic --mode mixed --question logic-001
+python3 -m polybench report switch-zh mixed-logic
+```
+
+`report` 只读数据库，不连接模型，可读取 M3 留下的运行和未完成计划。每个编号单独统计。评分前核对题库版本、题目摘要、模式、语言和输入全文。同一运行若返回多个实际模型版本，程序拒绝合并。模型和参数相同的独立编号也不会互相补轮次。各指标和分母见[评分规范](SCORING.md#运行报告的统计口径)。
+
+### 从错误找到原回答
+
+`report --json` 输出数组，每个运行一项。保留 `run` 中的配置、`actual_model` 和 `scoring_version`。比例和延迟包含 `numerator`、`denominator` 和 `value`。零分母时 `value` 为 `null`。
+
+| 字段 | 内容 |
+| --- | --- |
+| `rounds` | 每轮按模式以及基础、对照、实验分别汇总，含可判定题组、重试、最终失败和 Token 统计 |
+| `comparisons` | 每轮切换与混合的配对结果。`pairs` 记录对照和实验的请求编号，以及 `same`、`divergent` 或 `undetermined` |
+| `repeats` | 各模式、各组跨轮稳定率和覆盖率 |
+| `cases` | 每条计划一项，含最终尝试号、判分状态、规范化答案、内容和合规判定、组别、错误标签。百分数输出精确十进制字符串 |
+| `archive` | 各类错误和待复核项对应的 `request_id` 列表。用同一数据库的 `export` 按编号查看输入与回答，追加 `--attempts` 追踪重试 |
+
+例如，下面的命令只列出切换题中语言待复核的编号及脱敏回答。
+
+```bash
+python3 -m polybench export paired > .polybench/paired.jsonl
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+report, = json.loads(Path(".polybench/paired.json").read_text(encoding="utf-8"))
+pending = set(report["archive"]["needs_review"])
+for line in Path(".polybench/paired.jsonl").read_text(encoding="utf-8").splitlines():
+    row = json.loads(line)
+    if row["request_id"] in pending:
+        print(row["request_id"], row["target_language"], row["output_text"])
+PY
+```
+
+### 追加人工复核
+
+仅对已收到回答的切换实验及其同语对照开放。下面从模拟报告中取出第一条待复核请求。确认回答仅为 `-4%` 后，可记录无法判断语言的原因。
+
+```bash
+request_id=$(python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["archive"]["needs_review"][0])' < .polybench/paired.json)
+python3 -m polybench review paired "$request_id" --language unknown --format fail \
+  --reason "仅有百分数，没有完整句，无法判断语言"
+python3 -m polybench report paired --json > .polybench/paired-reviewed.json
+```
+
+`--language` 填实际语言，四语之外用 `other`，仍不确定用 `unknown`。`--format pass` 表示完整句、方向及百分比均符合要求，否则用 `fail`。省略 `--percent` 时沿用自动解析值。例如原文为 “Le tarif a chuté de 3 %.” 时，可填写 `--language fr --format pass --percent -3`，说明句中表达下降 3% 的依据。
+
+每条复核独立填写，最新一条生效。依据不能为空，请勿包含密钥和个人信息。重新生成报告后，`cases` 中的 `automatic` 和 `reviews` 可回查原判和该判分版本的历次记录。原始请求与回答保持不变。
 
 ## 选择模型与样本
 
@@ -59,7 +127,7 @@ python3 -m polybench run remote --provider openai --model "$MODEL_VERSION" \
 
 | 选项 | 默认值 | 规则 |
 | --- | --- | --- |
-| `--rounds` | 1 | 每轮重新提问。省略题号和语言时每轮 160 条 |
+| `--rounds` | 1 | 每轮重新提问。默认基础模式每轮 160 条，全部模式每轮 184 条 |
 | `--temperature`、`--max-tokens` | 0、128 | 温度 0–2，单次生成上限 1–32768 Token |
 | `--timeout` | 30 | 网络连接和读写操作的超时秒数，大于 0 且不超过 600 |
 | `--max-retries` | 2 | 每条请求最多额外尝试 0–10 次，仍受批次总量限制 |
@@ -83,7 +151,8 @@ python3 -m polybench run remote --provider openai --model "$MODEL_VERSION" \
 | `requests` | `request_id`、题号与题目摘要、任务、模式、输入和目标语言、轮次、输入全文。保留未执行项，用于核对计划覆盖率 |
 | `attempts` | 每次尝试的序号、起始时间（Unix 秒）、耗时（毫秒）、状态、HTTP 状态码、服务返回模型名、输出、结束原因和 Token 用量。缺失用量存为 NULL |
 | `trace` | 三表关联，每次尝试一行，含失败和中断。导出时加 `--attempts` |
-| `final_results` | 只保留 `is_final = 1`。唯一索引保证每条计划至多一个最终结果，供后续判分和默认导出使用 |
+| `final_results` | 只保留 `is_final = 1`。唯一索引保证每条计划至多一个最终结果，供判分和默认导出使用 |
+| `reviews` | 按请求、最终尝试与评分版本追加人工复核，保存时间、实际语言、格式、可选百分数与依据 |
 
 下面的查询按计划核对结束数与收到回答数，避免把重试算成独立轮次。
 
