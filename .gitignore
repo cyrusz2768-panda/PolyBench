@@ -10,3 +10,9 @@ dist/
 *.db
 *.sqlite*
 *.log
+.polybench/
+*.db-*
+*.db.lock*
+*.jsonl
+!data/questions.jsonl
+exports/

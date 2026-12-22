@@ -1,1 +1,1 @@
-"""PolyBench offline sample validation and scoring examples."""
+"""PolyBench four-language evaluation and model request tracing."""

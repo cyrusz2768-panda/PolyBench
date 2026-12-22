@@ -1,7 +1,7 @@
 [project]
 name = "polybench-eval"
-version = "0.1.0.dev2"
-description = "Offline four-language consistency evaluation fixtures"
+version = "0.1.0.dev3"
+description = "Four-language consistency evaluation and model request tracing"
 requires-python = ">=3.9"
 dependencies = []
 

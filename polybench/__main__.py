@@ -1,5 +1,6 @@
-"""Verify the reviewed baseline and manual score table offline."""
+"""Verify the baseline offline or invoke a model runner subcommand."""
 
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -73,4 +74,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        from .cli import main as cli
+        sys.exit(cli())
     main()
