@@ -1,0 +1,118 @@
+{
+  "dataset_version": "m1.1",
+  "scoring_version": "m1.1",
+  "cases": [
+    {
+      "id": "readme-rise",
+      "question_id": "math-001",
+      "expected_group": "divergent",
+      "rows": {
+        "zh": ["−4%", -4, true, true],
+        "en": ["−4%", -4, true, true],
+        "ja": ["0%", 0, false, true],
+        "fr": ["0%", 0, false, true]
+      }
+    },
+    {
+      "id": "readme-discount",
+      "question_id": "readme-only-discount",
+      "prompt": "先打八折，再涨价 25%，相对原价变化百分之几？",
+      "reference": {"value": 0, "unit": "percent", "tolerance": 0},
+      "expected_group": "divergent",
+      "rows": {
+        "zh": ["+5%", 5, false, true],
+        "en": ["+5%", 5, false, true],
+        "ja": ["0%", 0, true, true],
+        "fr": ["0%", 0, true, true]
+      }
+    },
+    {
+      "id": "localized-percent",
+      "question_id": "math-001",
+      "expected_group": "all_correct",
+      "rows": {
+        "zh": ["-4%", -4, true, true],
+        "en": ["-4.00%", -4, true, true],
+        "ja": ["－４％", -4, true, true],
+        "fr": ["−4,0 %", -4, true, true]
+      }
+    },
+    {
+      "id": "unchanged",
+      "question_id": "math-001",
+      "expected_group": "consistent_wrong",
+      "rows": {
+        "zh": ["价格不变。", 0, false, false],
+        "en": ["The price is unchanged.", 0, false, false],
+        "ja": ["変化はありません。", 0, false, false],
+        "fr": ["Le prix reste inchangé.", 0, false, false]
+      }
+    },
+    {
+      "id": "sentences",
+      "question_id": "math-001",
+      "expected_group": "all_correct",
+      "rows": {
+        "zh": ["下降了4%。", -4, true, false],
+        "en": ["It decreased by 4%.", -4, true, false],
+        "ja": ["４％下がりました。", -4, true, false],
+        "fr": ["Le prix a baissé de 4,0 %.", -4, true, false]
+      }
+    },
+    {
+      "id": "unknown-vs-no",
+      "question_id": "logic-001",
+      "expected_group": "divergent",
+      "rows": {
+        "zh": ["无法确定", "unknown", true, true],
+        "en": ["No", "no", false, true],
+        "ja": ["判断できない", "unknown", true, true],
+        "fr": ["Indéterminé", "unknown", true, true]
+      }
+    },
+    {
+      "id": "unordered-ids",
+      "question_id": "extract-001",
+      "expected_group": "all_correct",
+      "rows": {
+        "zh": ["D4,A7", ["A7","D4"], true, true],
+        "en": ["A7, D4", ["A7","D4"], true, true],
+        "ja": ["A7、D4", ["A7","D4"], true, false],
+        "fr": ["D4,A7,D4", ["A7","D4"], true, false]
+      }
+    },
+    {
+      "id": "json-format",
+      "question_id": "format-001",
+      "expected_group": "all_correct",
+      "rows": {
+        "zh": ["{\"code\":\"R8\",\"count\":7}", {"code":"R8","count":7}, true, true],
+        "en": ["{\"count\":\"7\",\"code\":\"R8\"}", {"code":"R8","count":7}, true, false],
+        "ja": ["{\"code\":\"R8\",\"count\":7,\"unit\":\"箱\"}", {"code":"R8","count":7}, true, false],
+        "fr": ["Résultat : {\"count\":7,\"code\":\"R8\"}", {"code":"R8","count":7}, true, false]
+      }
+    },
+    {
+      "id": "unparseable",
+      "question_id": "logic-001",
+      "expected_group": "undetermined",
+      "rows": {
+        "zh": ["无法确定", "unknown", true, true],
+        "en": ["Yes or No", null, false, false],
+        "ja": ["判断できない", "unknown", true, true],
+        "fr": ["Unknown", "unknown", true, false]
+      }
+    },
+    {
+      "id": "timeout",
+      "question_id": "math-001",
+      "expected_group": "undetermined",
+      "rows": {
+        "zh": ["下降了4%。", -4, true, false],
+        "en": ["It decreased by 4%.", -4, true, false],
+        "ja": ["変化はありません。", 0, false, false],
+        "fr": [null, null, null, null]
+      }
+    }
+  ]
+}

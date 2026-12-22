@@ -1,0 +1,9 @@
+[project]
+name = "polybench-eval"
+version = "0.1.0.dev1"
+description = "Offline four-language consistency evaluation fixtures"
+requires-python = ">=3.9"
+dependencies = []
+
+[tool.setuptools]
+packages = ["polybench"]
