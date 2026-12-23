@@ -166,3 +166,23 @@ GROUP BY r.run_id;
 `status = 'ok'` 表示收到了文本。还需查看 `finish_reason`，例如 `length` 表示触及长度限制。内容正确性和约束合规性由评分器另行判断。最终失败的输出为 NULL。
 
 **本地记录保护**　控制台只打印进度与状态统计，错误响应体、异常原文和认证头不入库。输入疑似含密钥时取消整批，输出、返回模型名和结束原因在落库前屏蔽当前密钥及常见 Bearer、sk- 凭据，导出时再次检查。自动脱敏无法识别任意个人信息。请将数据库、原始日志和导出留在已忽略的 `.polybench/` 内，分享前单独复核。
+
+## 交互仪表盘
+
+在仓库根目录使用 Python 3.9–3.12 独立环境。命令行评测仍只需标准库。
+
+```bash
+python3 -m venv .polybench/dashboard-env
+source .polybench/dashboard-env/bin/activate
+python -m pip install -r requirements-dashboard.txt
+python -m streamlit run dashboard.py --server.address=127.0.0.1 --browser.gatherUsageStats=false
+```
+
+内置演示在内存 SQLite 中用当前题库和 mock-v1 生成两轮 368 条请求。无需密钥，回答恒为 -4%，耗时随本机变化。选择「本地 SQLite」只读打开默认运行库。其他路径可在启动前设置 `export POLYBENCH_DB=.polybench/m4.sqlite3`。模拟运行标为示例，其他服务标为实测。页面不会调用外部模型。
+
+1. 在侧栏选择模型、运行和模式。切换、混合分别查看实验或对照。后续筛选仅列出匹配上游条件的选项。
+2. 选择基础、第 1 轮，点击中文行数学列。内置示例准确率应为 1/10。选择案例类型和请求，展开四语题干与尝试记录。点击「返回热力图」保留原筛选。
+3. 侧栏导出当前范围的 JSON。总览包含各单元格，详情只含该格。案例类型仅用于浏览，不改变导出分母。导出排除回答、题干、复核备注等自由文本。分享前请复查模型名和运行编号。页面脱敏范围与命令行相同。
+4. 运行 `python -m unittest discover -v`。[仪表盘测试](tests/test_dashboard.py)把数学标准值加入临时表，用 SQL 对固定百分比回答独立复算并对照导出，另从 Streamlit 入口点击同一格和返回。
+
+准确率按收到的回答统计。四语一致率与配对指标引用筛选请求关联的同轮完整题组或配对，稳定率只比较所选轮次。单轮时稳定率无数据。详细分母见[评分规范](SCORING.md#运行报告的统计口径)。

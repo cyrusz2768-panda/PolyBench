@@ -99,7 +99,7 @@ def _compare(cases):
     return {"pairs": pairs, "agreement": ratio(same, valid), "pair_coverage": ratio(valid, len(pairs))}
 
 
-def _summary(cases):
+def summarize_requests(cases):
     received = [c for c in cases if c.score.status in ("parsed", "unparseable")]
     failed = sum(c.score.status == "request_failed" for c in cases)
     durations = [c.row["elapsed_ms"] for c in received if c.row["elapsed_ms"] is not None]
@@ -120,7 +120,7 @@ def _summary(cases):
     return stats
 
 
-def _stability(cases):
+def repeat_stats(cases):
     rounds = {c.row["round_no"] for c in cases}
     samples = _groups(cases, "question_id", "input_language", "target_language")
     stable = valid = 0
@@ -149,10 +149,10 @@ def aggregate(cases):
             arms[c.arm].append(c)
             repeats[mode, c.arm].append(c)
         for name, subset in arms.items():
-            summary = {**context, "arm": name, **_summary(subset)}
+            summary = {**context, "arm": name, **summarize_requests(subset)}
             if mode == "base":
                 summary.update(groups)
             summaries.append(summary)
-    stability = [{"mode": mode, "arm": name, **_stability(subset)}
+    stability = [{"mode": mode, "arm": name, **repeat_stats(subset)}
                  for (mode, name), subset in repeats.items()]
     return {"rounds": summaries, "comparisons": comparisons, "repeats": stability}

@@ -69,7 +69,7 @@ def _case_record(case):
     return record
 
 
-def build(db, run_id):
+def evaluate(db, run_id):
     run = storage.get_run(db, run_id)
     if not run:
         raise ValueError("找不到本次运行")
@@ -82,12 +82,16 @@ def build(db, run_id):
     models = {c.row["actual_model"] for c in cases if c.row["status"] == "ok"}
     if len(models) > 1:
         raise ValueError("同一运行返回了不同的实际模型版本，无法合并判分")
-    metrics = aggregate(cases)
+    return run, next(iter(models), None), cases, aggregate(cases)
+
+
+def build(db, run_id):
+    run, actual_model, cases, metrics = evaluate(db, run_id)
     archive = {name: [] for name in ERRORS}
     for case in cases:
         for error in case.errors:
             archive[error].append(case.row["request_id"])
-    return {"run": dict(run), "actual_model": next(iter(models), None),
+    return {"run": dict(run), "actual_model": actual_model,
             "scoring_version": SCORING_VERSION, **metrics, "archive": archive,
             "cases": [_case_record(c) for c in cases]}
 
