@@ -29,6 +29,15 @@ def redact(text):
     return re.sub(r"(?ai)\b(?:bearer\s+|sk-)[\w.+=/-]+", "[REDACTED]", text)
 
 
+def redact_fields(value):
+    """Apply the same display rules to decoded, nested report values."""
+    if isinstance(value, dict):
+        return {k: redact_fields(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [redact_fields(v) for v in value]
+    return redact(value) if isinstance(value, str) else value
+
+
 def _http(connection, path, payload=None, key=None):
     """Return only parsed successes or safe error codes. Never follow redirects."""
     headers = {"Content-Type": "application/json"}

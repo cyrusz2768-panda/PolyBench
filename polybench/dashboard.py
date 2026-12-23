@@ -3,10 +3,14 @@
 import json
 import sqlite3
 from collections import defaultdict
+from pathlib import Path
 
 from . import metrics, report, runner, storage
+from .baseline import load_baseline
+from .dataset import DATASET_VERSION
+from .experiments import expand
 from .providers import redact
-from .scoring import SCORING_VERSION
+from .scoring import SCORING_VERSION, judge
 
 
 def demo():
@@ -15,6 +19,52 @@ def demo():
     db.executescript(storage.SCHEMA)
     runner.start(db, "demo", runner.Config(max_calls=368), mode="all", rounds=2)
     return db
+
+
+def readonly_demo(db):
+    """Only the seed's two complete mock rounds may supply displayed data."""
+    samples = expand(load_baseline(), "all")
+    plan = [(n, s) for n in (1, 2) for s in samples]
+    error = "演示数据与专用模拟快照不符，请检查版本或重新生成快照。"
+    if db is not None:
+        runs = list(db.execute("SELECT run_id, provider, model FROM runs"))
+        if ([tuple(r) for r in runs] != [("demo", "mock", "mock-v1")]
+                or db.execute("SELECT 1 FROM reviews LIMIT 1").fetchone()
+                or db.execute("SELECT COUNT(*) FROM attempts").fetchone()[0] != len(plan)
+                or db.execute("""
+                    SELECT 1 FROM attempts WHERE attempt_no != 1 OR is_final != 1
+                    OR status != 'ok' OR actual_model IS NOT 'mock-v1' OR output_text IS NOT '-4%'
+                    OR finish_reason IS NOT NULL OR http_status IS NOT NULL
+                    OR input_tokens IS NOT NULL OR output_tokens IS NOT NULL
+                    OR typeof(started_at) != 'real' OR typeof(elapsed_ms) != 'real' OR elapsed_ms < 0
+                    LIMIT 1""").fetchone()):
+            raise ValueError(error)
+        result = report.evaluate(db, "demo")
+        rows = [c.row for c in result[2]]
+    else:
+        # In hosted mode without a seed, use the published mock timings, no DB or adapter.
+        data = json.loads(Path("demo.json").read_text(encoding="utf-8"))
+        if (data["source"], data["dataset"], data["scoring"]) != ("示例", DATASET_VERSION, SCORING_VERSION):
+            raise ValueError(error)
+        rows = data["rows"]
+    if len(rows) != len(plan):
+        raise ValueError(error)
+    cases = []
+    for i, ((n, sample), row) in enumerate(zip(plan, rows), 1):
+        if (row["round_no"] != n or row["attempts"] != 1
+                or any(row[k] != getattr(sample, k) for k in
+                       ("mode", "task", "question_id", "input_language", "target_language"))
+                or type(row["elapsed_ms"]) not in (float, int) or row["elapsed_ms"] < 0):
+            raise ValueError(error)
+        if db is None:
+            record = dict(row, request_id=i, status="ok", input_text=sample.request_text,
+                          question_sha256=sample.question_sha256, output_text="-4%", attempt_no=1,
+                          actual_model="mock-v1", finish_reason=None, input_tokens=None, output_tokens=None)
+            cases.append(metrics.Case(record, judge(sample, "-4%")))
+    if db is not None:
+        return result
+    run = dict(run_id="demo", provider="mock", model="mock-v1", dataset_version=DATASET_VERSION)
+    return run, run["model"], cases, metrics.aggregate(cases)
 
 
 def cells(cases):
