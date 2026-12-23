@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from statistics import mean
 
+from polybench.baseline import load_baseline
+from polybench.experiments import expand
 from polybench.release import replay
 
 
@@ -15,7 +17,11 @@ def render(path):
     data = json.loads(path.read_text(encoding="utf-8"))
     stats = replay(data)
     rows = data["rows"]
-    if len(rows) != 552 or data["source"] != "实测" or any(
+    expected = [(n, s.mode, s.question_id, s.input_language, s.target_language)
+                for n in (1, 2, 3) for s in expand(load_baseline(), "all")]
+    actual = [(r["round_no"], r["mode"], r["question_id"], r["input_language"], r["target_language"])
+              for r in rows]
+    if actual != expected or data["source"] != "实测" or any(
             r["status"] == "pending" or r["attempts"] != 1 for r in rows):
         raise ValueError("需要完整的三轮实测记录，每条恰好一次尝试")
     print(f"\n## {data['model']}\n")

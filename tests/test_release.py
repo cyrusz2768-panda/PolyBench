@@ -40,3 +40,61 @@ class ReleaseTest(unittest.TestCase):
             app.button(key="cell_zh_math").click().run()
             self.assertFalse(app.exception)
             self.assertEqual(app.subheader[0].value, "中文 · 数学")
+
+    def test_replay_rejects_duplicate_and_invalid_scores(self):
+        with storage.database(self.path) as db:
+            data = release.export(db, "demo")
+        rows = data["rows"]
+        for change in [rows[0], dict(rows[1], answer_class=None),
+                       dict(rows[1], correct=False), dict(rows[1], arm="control"),
+                       dict(rows[1], attempts=0), dict(rows[1], status="other"),
+                       dict(rows[1], elapsed_ms=-1), dict(rows[1], round_no=0)]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                release.replay(dict(data, rows=[rows[0], change, *rows[2:]]))
+
+    def test_formal_report_rejects_wrong_plan_even_at_552_rows(self):
+        from contextlib import redirect_stdout
+        import io
+        from results.m6.summary import render
+        data = json.loads(Path("results/m6/qwen.json").read_text(encoding="utf-8"))
+        data["rows"][0]["round_no"] = 4
+        path = self.path.with_suffix(".json")
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+            render(path)
+
+    @unittest.skipUnless(importlib.util.find_spec("streamlit"), "dashboard dependencies")
+    def test_modified_mock_snapshot_is_rejected_before_rendering(self):
+        from streamlit.testing.v1 import AppTest
+        for sql in [
+            "UPDATE attempts SET output_text='fictional-private' WHERE request_id=1",
+            "UPDATE attempts SET finish_reason='fictional-private' WHERE request_id=1",
+            "UPDATE requests SET round_no=3 WHERE request_id=1",
+            "DELETE FROM attempts WHERE request_id=1",
+            "INSERT INTO reviews(request_id,attempt_no,scoring_version,language,format_ok,reason) "
+            "VALUES(161,1,'m4.1','zh',1,'fictional-private')",
+        ]:
+            with self.subTest(sql=sql), storage.database(self.path, write=True) as db:
+                db.execute(sql)
+                db.commit()
+                with patch.dict(os.environ, POLYBENCH_DEMO_ONLY="1", POLYBENCH_DEMO_PATH=str(self.path)):
+                    app = AppTest.from_file("dashboard.py", default_timeout=15).run()
+                    self.assertTrue(app.error)
+                    self.assertFalse(app.exception or app.get("download_button") or app.sidebar.selectbox)
+                    self.assertNotIn("fictional-private", str(app))
+            self.path.unlink()
+            seed(self.path)
+
+    @unittest.skipUnless(importlib.util.find_spec("streamlit"), "dashboard dependencies")
+    def test_locked_without_database_never_connects(self):
+        from streamlit.testing.v1 import AppTest
+        with patch.dict(os.environ, POLYBENCH_DEMO_ONLY="1", POLYBENCH_DEMO_PATH=""), \
+                patch("polybench.providers.connect") as connect, patch("sqlite3.connect") as database:
+            app = AppTest.from_file("dashboard.py", default_timeout=15).run()
+            connect.assert_not_called()
+            database.assert_not_called()
+            self.assertFalse(app.exception or app.sidebar.radio)
+            self.assertEqual(app.metric[0].value, "2.5%")
+            app.button(key="cell_zh_math").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.metric[0].value, "10.0%")

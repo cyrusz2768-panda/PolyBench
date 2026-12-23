@@ -2,10 +2,12 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 from . import metrics, report, storage
-from .dataset import DATASET_VERSION, LANGUAGES
+from .dataset import DATASET_VERSION, LANGUAGES, SCORERS
+from .experiments import arm
 from .scoring import Judgment, SCORING_VERSION, Score
 
 FIELDS = ("question_id", "task", "mode", "round_no", "input_language", "target_language",
@@ -38,12 +40,52 @@ def export(db, run_id):
             "parameters": {key: run[key] for key in PARAMETERS}, "rows": rows}
 
 
+def _validate_row(row, seen, classes):
+    # An exported request has no database ID. Use the same unique key as requests.
+    mode, source, target = (row[k] for k in ("mode", "input_language", "target_language"))
+    key = (row["round_no"], mode, row["question_id"], source, target)
+    if key in seen:
+        raise ValueError("判分记录包含重复计划请求")
+    seen.add(key)
+    if (type(row["round_no"]) is not int or row["round_no"] < 1
+            or row["task"] not in SCORERS or not row["question_id"].startswith(row["task"] + "-")
+            or mode not in ("base", "switch", "mixed") or target not in LANGUAGES
+            or (mode == "base" and source != target)
+            or (mode == "switch" and source not in LANGUAGES)
+            or (mode == "mixed" and (source not in ("mixed", "zh") or target != "zh"))
+            or ("arm" in row and row["arm"] != arm(mode, source, target))):
+        raise ValueError("请求分组或语言不匹配")
+    status, label = row["status"], row["answer_class"]
+    if (status not in ("parsed", "unparseable", "pending", "request_failed")
+            or type(row["attempts"]) is not int or row["attempts"] < int(status != "pending")
+            or row["language"] not in (*LANGUAGES, "other", "unknown", None)):
+        raise ValueError("请求状态、语言或尝试次数无效")
+    elapsed = row["elapsed_ms"]
+    if elapsed is not None and (type(elapsed) not in (int, float) or not math.isfinite(elapsed) or elapsed < 0):
+        raise ValueError("耗时无效")
+    if status == "parsed":
+        if type(label) is not int or label < 0:
+            raise ValueError("可解析回答缺少有效等价类")
+        if classes.setdefault((row["question_id"], label), row["correct"]) != row["correct"]:
+            raise ValueError("同题等价类的内容判定冲突")
+    elif label is not None:
+        raise ValueError("不可判定的回答不能有等价类")
+    flags = row["correct"], row["compliant"], row["format_ok"]
+    if status in ("parsed", "unparseable"):
+        if (not all(type(v) is bool for v in flags)
+                or (status == "unparseable" and (row["correct"] or row["compliant"]))):
+            raise ValueError("回答与判定标记不匹配")
+    elif any(v is not None for v in flags):
+        raise ValueError("无回答的请求不能有判分")
+
+
 def replay(payload):
     if (payload["schema"], payload["dataset"], payload["scoring"]) != (
             1, DATASET_VERSION, SCORING_VERSION):
         raise ValueError("请使用对应版本复算")
-    cases = []
+    cases, seen, classes = [], set(), {}
     for index, row in enumerate(payload["rows"], 1):
+        _validate_row(row, seen, classes)
         score = Score(row["status"], row["answer_class"], row["correct"], row["compliant"])
         decision = Judgment(score, row["format_ok"], row["language"])
         cases.append(metrics.Case(dict(row, request_id=index), decision))

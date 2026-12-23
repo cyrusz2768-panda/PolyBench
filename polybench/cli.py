@@ -9,7 +9,7 @@ from pathlib import Path
 from . import report, runner, storage
 from .dataset import LANGUAGES
 from .experiments import MODES
-from .providers import redact
+from .providers import redact, redact_fields
 
 
 class Parser(argparse.ArgumentParser):
@@ -70,14 +70,6 @@ def _start(db, args):
                         mode=args.mode, rounds=args.rounds, stop_after=args.stop_after)
 
 
-def _redacted(value):
-    if isinstance(value, dict):
-        return {k: _redacted(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_redacted(v) for v in value]
-    return redact(value) if isinstance(value, str) else value
-
-
 def main(argv=None):
     args = parser().parse_args(argv)
     write = args.command in ("run", "resume", "review")
@@ -93,7 +85,7 @@ def main(argv=None):
             if args.command == "report":
                 reports = [report.build(db, name) for name in [args.run_id, *args.others]]
                 if args.json:
-                    print(json.dumps(_redacted(reports), ensure_ascii=False))
+                    print(json.dumps(redact_fields(reports), ensure_ascii=False))
                 else:
                     for result in reports:
                         for line in report.render(result):
@@ -107,7 +99,7 @@ def main(argv=None):
                 stats = storage.progress(db, args.run_id)
             if args.command == "export":
                 for row in storage.results(db, args.run_id, attempts=args.attempts):
-                    print(json.dumps(_redacted(dict(row)), ensure_ascii=False))
+                    print(json.dumps(redact_fields(dict(row)), ensure_ascii=False))
                 return 0
             counts = storage.status_counts(db, args.run_id)
             print(f"{redact(args.run_id)} · 已结束 {stats['finished']}/{stats['planned']} · "
