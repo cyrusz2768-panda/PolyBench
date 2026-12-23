@@ -1,0 +1,29 @@
+name: polybench
+services:
+  seed:
+    build: .
+    image: polybench-demo:local
+    network_mode: none
+    volumes:
+      - demo:/state
+    command: ["python", "-m", "polybench.seed", "/state/demo.sqlite3"]
+    healthcheck:
+      disable: true
+  dashboard:
+    image: polybench-demo:local
+    pull_policy: never
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${POLYBENCH_PORT:-8501}:8501"
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - demo:/state:ro
+    environment:
+      POLYBENCH_DEMO_ONLY: "1"
+      POLYBENCH_DEMO_PATH: /state/demo.sqlite3
+volumes:
+  demo:

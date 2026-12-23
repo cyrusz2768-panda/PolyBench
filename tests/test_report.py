@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from polybench import cli, report, runner, storage
+from polybench import cli, release, report, runner, storage
 from polybench.baseline import load_baseline
 from polybench.experiments import expand
 from polybench.providers import Reply
@@ -37,9 +37,14 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(call.call_count, len(replies))
         return report.build(self.db, "trial")
 
+    def assert_replay(self):
+        payload = json.loads(json.dumps(release.export(self.db, "trial")))
+        self.assertEqual(release.replay(payload), report.evaluate(self.db, "trial")[3])
+
     def test_two_rounds_all_arms_and_missing_final(self):
         samples = expand(load_baseline(), "all")
         result = self.answered([s.accepted_answer for s in samples] * 2, rounds=2, mode="all")
+        self.assert_replay()
         self.assertEqual(len(result["cases"]), 368)
         self.assertFalse(any(result["archive"].values()))
         self.assertEqual([len(c["pairs"]) for c in result["comparisons"]], [12, 4, 12, 4])
@@ -58,6 +63,7 @@ class ReportTests(unittest.TestCase):
         with self.db:
             self.db.execute("DELETE FROM attempts WHERE request_id=4")
         changed = report.build(self.db, "trial")
+        self.assert_replay()
         first = changed["rounds"][0]
         self.assertEqual(fraction(first["coverage"]), (159, 160))
         self.assertEqual(fraction(first["group_coverage"]), (39, 40))
@@ -73,6 +79,7 @@ class ReportTests(unittest.TestCase):
         with self.db:
             self.db.execute("UPDATE attempts SET elapsed_ms=CASE WHEN status='ok' THEN request_id ELSE 999 END")
         runner.resume(self.db, "trial")
+        self.assert_replay()
         result = report.build(self.db, "trial")
         first, second = result["rounds"]
         self.assertEqual((first["retries"], first["failed"]), (1, 0))

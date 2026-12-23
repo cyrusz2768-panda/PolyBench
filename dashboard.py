@@ -164,10 +164,23 @@ def show(db):
 
 
 st.sidebar.title("PolyBench")
-local = st.sidebar.radio("数据来源", ["内置演示", "本地 SQLite"]) == "本地 SQLite"
+locked = os.getenv("POLYBENCH_DEMO_ONLY") == "1"
+local = not locked and st.sidebar.radio("数据来源", ["内置演示", "本地 SQLite"]) == "本地 SQLite"
 try:
-    with (storage.database(os.getenv("POLYBENCH_DB", ".polybench/runs.sqlite3"))
-          if local else closing(dash.demo())) as connection:
+    if locked:
+        st.sidebar.caption("只读离线演示")
+        snapshot = os.getenv("POLYBENCH_DEMO_PATH")
+        source = storage.database(snapshot) if snapshot else closing(dash.demo())
+    elif local:
+        source = storage.database(os.getenv("POLYBENCH_DB", ".polybench/runs.sqlite3"))
+    else:
+        source = closing(dash.demo())
+    with source as connection:
+        if locked:
+            rows = connection.execute("SELECT run_id, provider, model FROM runs").fetchall()
+            if [tuple(row) for row in rows] != [("demo", "mock", "mock-v1")]:
+                raise ValueError("仅允许专用模拟快照")
+            connection.execute("PRAGMA query_only=ON")
         show(connection)
 except sqlite3.Error:
     st.error("无法读取运行库，请检查 POLYBENCH_DB 路径和数据库结构。")

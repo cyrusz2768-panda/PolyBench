@@ -16,3 +16,4 @@ dist/
 *.jsonl
 !data/questions.jsonl
 exports/
+.polybench-replay.json
