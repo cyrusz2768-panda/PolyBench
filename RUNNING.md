@@ -1,6 +1,6 @@
 # 模型调用、请求追踪与离线判分
 
-[项目简介](README.md) · [验收清单](ROADMAP.md) · [题库与评分规范](SCORING.md)
+[项目简介](README.md) · [分支与审查流程](ROADMAP.md#分支与审查流程) · [验收清单](ROADMAP.md) · [题库与评分规范](SCORING.md)
 
 从仓库根目录运行，使用 Python 3.9+ 标准库。无参数的 `python3 -m polybench` 仍执行离线校验。下列命令把运行记录保存在本地 `.polybench/runs.sqlite3`，也可以在每条命令末尾加同一个 `--db 路径`。
 
