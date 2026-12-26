@@ -16,7 +16,6 @@ from polybench.providers import redact, redact_fields
 MODES = {"base": "基础", "switch": "语言切换", "mixed": "混合输入"}
 TASKS = {"math": "数学", "logic": "逻辑", "extract": "抽取", "format": "格式"}
 LANG = {"zh": "中文", "en": "英语", "ja": "日语", "fr": "法语", "mixed": "四语混合"}
-st.set_page_config(page_title="PolyBench · 评测仪表盘", layout="wide")
 
 
 def rate(stat):
@@ -154,7 +153,7 @@ def reset():
     st.session_state.cell = None
 
 
-def show(db):
+def show(db, *, locked, local=False):
     if db is not None:
         db.execute("PRAGMA query_only=ON")
         db.execute("BEGIN")
@@ -167,15 +166,22 @@ def show(db):
         st.info("数据库暂无运行记录")
         return
     pick = st.sidebar.selectbox
-    model = pick("模型", sorted({r["model"] for r in runs}), format_func=redact)
-    name = pick("运行编号", [r["run_id"] for r in runs if r["model"] == model], format_func=redact)
+    if db is None:
+        model, name = runs[0]["model"], runs[0]["run_id"]
+    else:
+        model = pick("模型", sorted({r["model"] for r in runs}), format_func=redact)
+        name = pick("运行编号", [r["run_id"] for r in runs if r["model"] == model], format_func=redact)
     run, actual, run_cases, metrics = result if locked else report.evaluate(db, name)
     if not run_cases:
         st.info("本批次没有计划请求")
         return
     st.title("跨语言一致性")
     source = "离线示例 · 固定回答 −4%，不代表模型能力" if run["provider"] == "mock" else "实测记录"
-    st.text(f'{source}　｜　{redact(actual or model)} · {redact(name)} · {report.SCORING_VERSION}')
+    st.text(f'{source}　｜　{redact(actual or model)} · {redact(name)} · '
+            f'题库 {run["dataset_version"]} · 评分 {report.SCORING_VERSION}')
+    if db is None:
+        st.sidebar.caption(f"模拟数据 · demo.json · {dash.DEMO_SHA256[:12]}")
+        st.caption("两轮共 368 条模拟记录。页面和下载均不含实测结果，浏览不会调用模型。")
     mode = pick("模式", list(dict.fromkeys(c.row["mode"] for c in run_cases)), format_func=MODES.get)
     cases = [c for c in run_cases if c.row["mode"] == mode]
     if mode != "base":
@@ -215,24 +221,31 @@ def show(db):
             st.rerun()
 
 
-st.sidebar.title("PolyBench")
-locked = os.getenv("POLYBENCH_DEMO_ONLY") == "1"
-local = not locked and st.sidebar.radio("数据来源", ["内置演示", "本地 SQLite"]) == "本地 SQLite"
-try:
-    if locked:
-        st.sidebar.caption("只读离线演示")
-        snapshot = os.getenv("POLYBENCH_DEMO_PATH")
-        source = storage.database(snapshot) if snapshot else nullcontext(None)
-    elif local:
-        source = storage.database(os.getenv("POLYBENCH_DB", ".polybench/runs.sqlite3"))
-    else:
-        source = closing(dash.demo())
-    with source as connection:
-        show(connection)
-except (sqlite3.Error, OSError, ValueError, KeyError, TypeError) as exc:
-    if locked:
-        st.error("无法验证演示快照，请检查模拟数据版本和完整性。")
-    elif isinstance(exc, ValueError):
-        st.error(redact(str(exc)))
-    else:
-        st.error("无法读取运行库，请检查 POLYBENCH_DB 路径和数据库结构。")
+def main():
+    """Local and Docker entrypoint. The public app never selects a database."""
+    st.set_page_config(page_title="PolyBench · 评测仪表盘", layout="wide")
+    st.sidebar.title("PolyBench")
+    locked = os.getenv("POLYBENCH_DEMO_ONLY") == "1"
+    local = not locked and st.sidebar.radio("数据来源", ["内置演示", "本地 SQLite"]) == "本地 SQLite"
+    try:
+        if locked:
+            st.sidebar.caption("只读离线演示")
+            snapshot = os.getenv("POLYBENCH_DEMO_PATH")
+            source = storage.database(snapshot) if snapshot else nullcontext(None)
+        elif local:
+            source = storage.database(os.getenv("POLYBENCH_DB", ".polybench/runs.sqlite3"))
+        else:
+            source = closing(dash.demo())
+        with source as connection:
+            show(connection, locked=locked, local=local)
+    except (sqlite3.Error, OSError, ValueError, KeyError, TypeError) as exc:
+        if locked:
+            st.error("无法验证演示快照，请检查模拟数据版本和完整性。")
+        elif isinstance(exc, ValueError):
+            st.error(redact(str(exc)))
+        else:
+            st.error("无法读取运行库，请检查 POLYBENCH_DB 路径和数据库结构。")
+
+
+if __name__ == "__main__":
+    main()

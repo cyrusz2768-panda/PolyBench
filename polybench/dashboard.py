@@ -1,5 +1,6 @@
 """Read-only dashboard projections over a single scored run."""
 
+import hashlib
 import json
 import sqlite3
 from collections import defaultdict
@@ -11,6 +12,9 @@ from .dataset import DATASET_VERSION
 from .experiments import expand
 from .providers import redact
 from .scoring import SCORING_VERSION, judge
+
+DEMO_PATH = Path(__file__).resolve().parents[1] / "demo.json"
+DEMO_SHA256 = "abd92738a1502dfd6f82ce2b1cdb0f5c619b38616dc0f8fedc1e3575d8264269"
 
 
 def demo():
@@ -42,8 +46,11 @@ def readonly_demo(db):
         result = report.evaluate(db, "demo")
         rows = [c.row for c in result[2]]
     else:
-        # In hosted mode without a seed, use the published mock timings, no DB or adapter.
-        data = json.loads(Path("demo.json").read_text(encoding="utf-8"))
+        # Only the reviewed public package may supply timings. Never read real answer classes.
+        raw = DEMO_PATH.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != DEMO_SHA256:
+            raise ValueError(error)
+        data = json.loads(raw)
         if (data["source"], data["dataset"], data["scoring"]) != ("示例", DATASET_VERSION, SCORING_VERSION):
             raise ValueError(error)
         rows = data["rows"]
@@ -57,7 +64,10 @@ def readonly_demo(db):
                 or type(row["elapsed_ms"]) not in (float, int) or row["elapsed_ms"] < 0):
             raise ValueError(error)
         if db is None:
-            record = dict(row, request_id=i, status="ok", input_text=sample.request_text,
+            record = dict(request_id=i, status="ok", input_text=sample.request_text,
+                          round_no=n, mode=sample.mode, task=sample.task, question_id=sample.question_id,
+                          input_language=sample.input_language, target_language=sample.target_language,
+                          attempts=1, elapsed_ms=row["elapsed_ms"],
                           question_sha256=sample.question_sha256, output_text="-4%", attempt_no=1,
                           actual_model="mock-v1", finish_reason=None, input_tokens=None, output_tokens=None)
             cases.append(metrics.Case(record, judge(sample, "-4%")))
