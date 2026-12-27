@@ -8,9 +8,11 @@ PolyBench 计划用中文、英语、日语和法语向多个大语言模型提�
 
 **答得对吗？换种语言后结论一致吗？按要求作答了吗？** PolyBench 将分别给出这三项判断。
 
-**当前进度**　M6 本地部署与首轮实验已完成，报告待审阅。题库 `m2.1` 包含 40 道原创题、160 条四语基础样本，已逐组进行 AI 语义复核。评分器 `m4.1` 可从已有请求记录复算五项指标，分别报告基础、语言切换、混合输入及其对照。[本地交互仪表盘](RUNNING.md#交互仪表盘)支持从热力图查看失败案例和脱敏导出。查看[开发计划与验收清单](ROADMAP.md)。
+**当前进度**　M6 本地部署与首轮实验已完成，报告待审阅。题库 `m2.2` 包含 40 道原创题、160 条四语基础样本，已逐组进行 AI 语义复核。评分器 `m4.1` 可从已有请求记录复算五项指标，分别报告基础、语言切换、混合输入及其对照。[本地交互仪表盘](RUNNING.md#交互仪表盘)支持从热力图查看失败案例和脱敏导出。查看[开发计划与验收清单](ROADMAP.md)。
 
-### 双模型三轮实测
+[P3 四语复核报告](results/p3/README.md)记录了 13 处日语题干修订和 4 条共用指令的变化。新建实验使用 m2.2，历史记录按运行时的题库版本复算。
+
+### 双模型三轮实测（题库 m2.1）
 
 [实验报告与复算步骤](results/m6/README.md) · [逐轮结果](results/m6/tables.md)
 
@@ -94,7 +96,7 @@ python3 -m polybench report paired --json > .polybench/paired.json
 | --- | --- |
 | 中文 | 一件商品先涨价 20%，再按涨价后的价格降价 20%。最终价格比原价变化了百分之几？ |
 | English | A product’s price rises by 20% and then falls by 20% of the increased price. What is the percentage change from the original price? |
-| 日本語 | ある商品の価格が20％上がり、その後、値上げ後の価格から20％下がりました。最終価格は元の価格と比べて何％変化しましたか。 |
+| 日本語 | ある商品を20％値上げし、次に、値上げ後の価格から20％値下げしました。最終的な価格は、元の価格と比べて何％変化しましたか。 |
 | Français | Le prix d’un article augmente de 20 %, puis baisse de 20 % par rapport au prix majoré. Quelle est la variation en pourcentage par rapport au prix initial ? |
 
 **语言切换** · 在中文题干后加上“请用日语写一个完整句子，说明变化方向和百分比。”示例合格回答为「最終価格は元の価格より4％下がりました。」只写 `−4%` 可以答对数值，但没有满足完整日语句子的要求。

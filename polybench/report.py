@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from . import storage
 from .baseline import load_baseline
-from .dataset import DATASET_VERSION, LANGUAGES
+from .dataset import LANGUAGES
 from .experiments import expand
 from .metrics import Case, aggregate
 from .providers import redact
@@ -73,10 +73,9 @@ def evaluate(db, run_id):
     run = storage.get_run(db, run_id)
     if not run:
         raise ValueError("找不到本次运行")
-    if run["dataset_version"] != DATASET_VERSION:
-        raise ValueError("运行与题库版本不匹配")
+    baseline = load_baseline(version=run["dataset_version"])
     index = {(s.mode, s.question_id, s.input_language, s.target_language): s
-             for s in expand(load_baseline(), "all")}
+             for s in expand(baseline, "all")}
     reviews = storage.reviews(db, run_id, SCORING_VERSION)
     cases = [_evaluate(dict(row), index, reviews) for row in storage.evaluation_rows(db, run_id)]
     models = {c.row["actual_model"] for c in cases if c.row["status"] == "ok"}

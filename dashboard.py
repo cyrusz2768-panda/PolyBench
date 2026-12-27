@@ -90,7 +90,7 @@ def evidence(case):
         st.text(redact(row["output_text"]) or "（空回答）")
 
 
-def browse(db, cases, run_cases, comparisons):
+def browse(db, cases, run_cases, comparisons, dataset_version):
     errors = sorted({e for c in cases for e in c.errors})
     choice = st.selectbox("案例类型", (["失败或待复核"] if errors else []) + ["全部"] + errors,
                           format_func=lambda e: report.ERRORS.get(e, e))
@@ -103,7 +103,7 @@ def browse(db, cases, run_cases, comparisons):
 
     case = items[st.selectbox("请求", list(items), format_func=label)]
     row = case.row
-    base = [s for s in load_baseline() if s.question_id == row["question_id"]]
+    base = [s for s in load_baseline(version=dataset_version) if s.question_id == row["question_id"]]
     sample = next(s for s in expand(base, row["mode"]) if s.input_language == row["input_language"]
                   and s.target_language == row["target_language"])
     left, right = st.columns(2)
@@ -211,7 +211,7 @@ def show(db, *, locked, local=False):
     st.sidebar.download_button("导出当前范围 · 脱敏 JSON", dash.export(run, actual, cases, comparisons),
                                "polybench.json", "application/json")
     if cell:
-        browse(db, cases, run_cases, comparisons)
+        browse(db, cases, run_cases, comparisons, run["dataset_version"])
     else:
         st.subheader("输入语言 × 任务")
         st.caption("点击色块查看案例 · 准确率及正确数 / 回答数　　橙色 0% → 青色 100% · 灰色无回答")

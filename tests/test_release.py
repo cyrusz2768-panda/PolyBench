@@ -6,7 +6,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from polybench import release, report, storage
+from polybench import dashboard, release, report, runner, storage
+from polybench.baseline import load_baseline
+from polybench.dataset import DATASET_VERSION
 from polybench.seed import seed
 
 
@@ -30,6 +32,32 @@ class ReleaseTest(unittest.TestCase):
             self.assertNotIn("normalized", data)
             self.assertEqual(release.replay(json.loads(data)), report.evaluate(db, "demo")[3])
 
+    def test_historical_run_keeps_its_original_input_and_version(self):
+        original = load_baseline(version="m2.1")
+        with storage.database(self.path, write=True) as db:
+            self.assertEqual(release.export(db, "demo")["dataset"], DATASET_VERSION)
+            with patch("polybench.runner.load_baseline", return_value=original):
+                runner.start(db, "old", runner.Config(), question="extract-004", language="ja")
+            payload = release.export(db, "old")
+            self.assertEqual(payload["dataset"], "m2.1")
+            self.assertEqual(release.replay(payload), report.evaluate(db, "old")[3])
+            with self.assertRaisesRegex(ValueError, "对应版本"):
+                release.replay(dict(payload, dataset="future"))
+            db.execute("UPDATE runs SET dataset_version=? WHERE run_id='old'", (DATASET_VERSION,))
+            with self.assertRaisesRegex(ValueError, "输入不匹配"):
+                report.evaluate(db, "old")
+
+    def test_static_demo_displays_archived_japanese_prompt(self):
+        run, _, cases, _ = dashboard.readonly_demo(None)
+        self.assertEqual(run["dataset_version"], "m2.1")
+        example = next(c.row for c in cases if c.row["question_id"] == "extract-004"
+                       and c.row["input_language"] == "ja")
+        self.assertIn("10:00を含む", example["input_text"])
+        with storage.database(self.path) as db:
+            current, _, cases, _ = dashboard.readonly_demo(db)
+            self.assertEqual(current["dataset_version"], DATASET_VERSION)
+            self.assertNotIn("10:00を含む", cases[example["request_id"] - 1].row["input_text"])
+
     @unittest.skipUnless(importlib.util.find_spec("streamlit"), "dashboard dependencies")
     def test_locked(self):
         from streamlit.testing.v1 import AppTest
@@ -52,13 +80,16 @@ class ReleaseTest(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 release.replay(dict(data, rows=[rows[0], change, *rows[2:]]))
 
-    def test_formal_report_rejects_wrong_plan_even_at_552_rows(self):
+    def test_formal_report_rejects_wrong_version_or_plan_even_at_552_rows(self):
         from contextlib import redirect_stdout
         import io
         from results.m6.summary import render
         data = json.loads(Path("results/m6/qwen.json").read_text(encoding="utf-8"))
-        data["rows"][0]["round_no"] = 4
         path = self.path.with_suffix(".json")
+        path.write_text(json.dumps(dict(data, dataset=DATASET_VERSION)), encoding="utf-8")
+        with redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, "原始题库版本"):
+            render(path)
+        data["rows"][0]["round_no"] = 4
         path.write_text(json.dumps(data), encoding="utf-8")
         with redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
             render(path)
