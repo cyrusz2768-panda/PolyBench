@@ -15,5 +15,6 @@ dist/
 *.db.lock*
 *.jsonl
 !data/questions.jsonl
+!data/m2.1/questions.jsonl
 exports/
 .polybench-replay.json
