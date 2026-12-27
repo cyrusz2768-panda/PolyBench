@@ -23,7 +23,9 @@
 
 ## 分支与审查流程
 
-从 M7 起，每个阶段使用独立分支，向 `main` 提交 Pull Request（PR）。阶段改动通过 PR 合并，不直接推送到 `main`。
+从 M7 起，每个阶段通常使用独立分支，向 `main` 提交 Pull Request（PR）。阶段改动通过 PR 合并，不直接推送到 `main`。
+
+**M8 的分支依赖**　P1 的 [PR #3](https://github.com/cyrusz2768-panda/PolyBench/pull/3) 以 M8 为基线，只含四份文档。先将它合入 `codex/m8-deploy`，保留已有提交，再同步含 P2 和 P3 的 `main`，复核 [PR #2](https://github.com/cyrusz2768-panda/PolyBench/pull/2) 的完整差异和验收结果。由 #2 统一合入 `main`。
 
 ```text
 main 主分支
