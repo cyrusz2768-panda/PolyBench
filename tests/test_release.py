@@ -80,7 +80,7 @@ class ReleaseTest(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 release.replay(dict(data, rows=[rows[0], change, *rows[2:]]))
 
-    def test_formal_report_rejects_wrong_plan_even_at_552_rows(self):
+    def test_formal_report_rejects_wrong_version_or_plan_even_at_552_rows(self):
         from contextlib import redirect_stdout
         import io
         from results.m6.summary import render

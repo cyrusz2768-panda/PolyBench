@@ -7,7 +7,8 @@ from pathlib import Path
 
 from . import metrics, report, runner, storage
 from .baseline import load_baseline
-from .dataset import M6_DATASET_VERSION
+# The bundled demo.json is the M6 publication. SQLite snapshots carry their own version.
+from .dataset import M6_DATASET_VERSION as DATASET_VERSION
 from .experiments import expand
 from .providers import redact
 from .scoring import SCORING_VERSION, judge
@@ -24,10 +25,19 @@ def demo():
 def readonly_demo(db):
     """Only the seed's two complete mock rounds may supply displayed data."""
     error = "演示数据与专用模拟快照不符，请检查版本或重新生成快照。"
+    version = DATASET_VERSION
     if db is not None:
-        runs = list(db.execute("SELECT run_id, provider, model FROM runs"))
-        if ([tuple(r) for r in runs] != [("demo", "mock", "mock-v1")]
-                or db.execute("SELECT 1 FROM reviews LIMIT 1").fetchone()
+        runs = list(db.execute("SELECT run_id, provider, model, dataset_version FROM runs"))
+        if len(runs) != 1:
+            raise ValueError(error)
+        run_id, provider, model, version = runs[0]
+        if (run_id, provider, model) != ("demo", "mock", "mock-v1"):
+            raise ValueError(error)
+    samples = expand(load_baseline(version=version), "all")
+    plan = [(n, s) for n in (1, 2) for s in samples]
+    if db is not None:
+        if (db.execute("SELECT 1 FROM reviews LIMIT 1").fetchone()
+                or db.execute("SELECT COUNT(*) FROM attempts").fetchone()[0] != len(plan)
                 or db.execute("""
                     SELECT 1 FROM attempts WHERE attempt_no != 1 OR is_final != 1
                     OR status != 'ok' OR actual_model IS NOT 'mock-v1' OR output_text IS NOT '-4%'
@@ -37,19 +47,14 @@ def readonly_demo(db):
                     LIMIT 1""").fetchone()):
             raise ValueError(error)
         result = report.evaluate(db, "demo")
-        version = result[0]["dataset_version"]
         rows = [c.row for c in result[2]]
     else:
         # In hosted mode without a seed, use the published mock timings, no DB or adapter.
         data = json.loads(Path("demo.json").read_text(encoding="utf-8"))
-        version = M6_DATASET_VERSION
-        if (data["source"], data["dataset"], data["scoring"]) != ("示例", version, SCORING_VERSION):
+        if (data["source"], data["dataset"], data["scoring"]) != ("示例", DATASET_VERSION, SCORING_VERSION):
             raise ValueError(error)
         rows = data["rows"]
-    samples = expand(load_baseline(version=version), "all")
-    plan = [(n, s) for n in (1, 2) for s in samples]
-    if len(rows) != len(plan) or (
-            db is not None and db.execute("SELECT COUNT(*) FROM attempts").fetchone()[0] != len(plan)):
+    if len(rows) != len(plan):
         raise ValueError(error)
     cases = []
     for i, ((n, sample), row) in enumerate(zip(plan, rows), 1):
@@ -65,7 +70,7 @@ def readonly_demo(db):
             cases.append(metrics.Case(record, judge(sample, "-4%")))
     if db is not None:
         return result
-    run = dict(run_id="demo", provider="mock", model="mock-v1", dataset_version=version)
+    run = dict(run_id="demo", provider="mock", model="mock-v1", dataset_version=DATASET_VERSION)
     return run, run["model"], cases, metrics.aggregate(cases)
 
 

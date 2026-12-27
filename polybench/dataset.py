@@ -122,7 +122,7 @@ def _expand(row, version):
 
 def load_samples(path=None, *, version=DATASET_VERSION):
     """Load structurally valid questions, including subsets under review."""
-    if version not in DATASET_DIRS:
+    if not isinstance(version, str) or version not in DATASET_DIRS:
         raise ValueError("不支持的题库版本")
     if path is None:
         path = DATASET_DIRS[version] / "questions.jsonl"
