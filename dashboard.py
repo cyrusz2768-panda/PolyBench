@@ -166,10 +166,10 @@ def show(db, *, locked, local=False):
         st.info("数据库暂无运行记录")
         return
     pick = st.sidebar.selectbox
+    model = pick("模型", sorted({r["model"] for r in runs}), format_func=redact)
     if db is None:
-        model, name = runs[0]["model"], runs[0]["run_id"]
+        name = runs[0]["run_id"]
     else:
-        model = pick("模型", sorted({r["model"] for r in runs}), format_func=redact)
         name = pick("运行编号", [r["run_id"] for r in runs if r["model"] == model], format_func=redact)
     run, actual, run_cases, metrics = result if locked else report.evaluate(db, name)
     if not run_cases:
@@ -181,7 +181,7 @@ def show(db, *, locked, local=False):
             f'题库 {run["dataset_version"]} · 评分 {report.SCORING_VERSION}')
     if db is None:
         st.sidebar.caption(f"模拟数据 · demo.json · {dash.DEMO_SHA256[:12]}")
-        st.caption("两轮共 368 条模拟记录。页面和下载均不含实测结果，浏览不会调用模型。")
+        st.caption("仅提供 mock-v1 的两轮模拟数据，共 368 条。页面和下载均不含实测结果，浏览不会调用模型。")
     mode = pick("模式", list(dict.fromkeys(c.row["mode"] for c in run_cases)), format_func=MODES.get)
     cases = [c for c in run_cases if c.row["mode"] == mode]
     if mode != "base":

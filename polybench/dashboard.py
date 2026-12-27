@@ -8,8 +8,7 @@ from pathlib import Path
 
 from . import metrics, report, runner, storage
 from .baseline import load_baseline
-# The bundled demo.json is the M6 publication. SQLite snapshots carry their own version.
-from .dataset import M6_DATASET_VERSION as DATASET_VERSION
+from .dataset import M6_DATASET_VERSION
 from .experiments import expand
 from .providers import redact
 from .scoring import SCORING_VERSION, judge
@@ -29,7 +28,8 @@ def demo():
 def readonly_demo(db):
     """Only the seed's two complete mock rounds may supply displayed data."""
     error = "演示数据与专用模拟快照不符，请检查版本或重新生成快照。"
-    version = DATASET_VERSION
+    # Only the bundled publication is pinned. SQLite runs carry their own version.
+    version = M6_DATASET_VERSION
     if db is not None:
         runs = list(db.execute("SELECT run_id, provider, model, dataset_version FROM runs"))
         if len(runs) != 1:
@@ -58,7 +58,7 @@ def readonly_demo(db):
         if hashlib.sha256(raw).hexdigest() != DEMO_SHA256:
             raise ValueError(error)
         data = json.loads(raw)
-        if (data["source"], data["dataset"], data["scoring"]) != ("示例", DATASET_VERSION, SCORING_VERSION):
+        if (data["source"], data["dataset"], data["scoring"]) != ("示例", M6_DATASET_VERSION, SCORING_VERSION):
             raise ValueError(error)
         rows = data["rows"]
     if len(rows) != len(plan):
@@ -80,7 +80,7 @@ def readonly_demo(db):
             cases.append(metrics.Case(record, judge(sample, "-4%")))
     if db is not None:
         return result
-    run = dict(run_id="demo", provider="mock", model="mock-v1", dataset_version=DATASET_VERSION)
+    run = dict(run_id="demo", provider="mock", model="mock-v1", dataset_version=version)
     return run, run["model"], cases, metrics.aggregate(cases)
 
 

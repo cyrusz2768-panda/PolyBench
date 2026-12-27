@@ -8,6 +8,7 @@ from contextlib import closing
 from pathlib import Path
 
 from polybench.baseline import load_baseline
+from polybench.dataset import M6_DATASET_VERSION
 from polybench.experiments import expand
 from polybench.release import export, replay
 from polybench.scoring import score
@@ -17,11 +18,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def load(name, plan):
     data = json.loads((ROOT / "m6" / f"{name}.json").read_text(encoding="utf-8"))
+    if data["dataset"] != M6_DATASET_VERSION or data["source"] != "实测":
+        raise ValueError("P2 分析需要 M6 原始题库版本的实测记录")
     replay(data)
     rows = data["rows"]
     keys = [(r["round_no"], r["mode"], r["question_id"], r["input_language"],
              r["target_language"]) for r in rows]
-    if keys != plan or any(r["status"] == "pending" for r in rows):
+    if keys != plan or any(r["status"] == "pending" or r["attempts"] != 1 for r in rows):
         raise ValueError("M6 三轮计划不完整或顺序有变")
     return data
 
@@ -89,6 +92,8 @@ def paired(small, qwen):
 def sensitivity(db, name, data, samples):
     run = "real-" + name
     saved = export(db, run)
+    if saved["dataset"] != data["dataset"] or saved["source"] != data["source"]:
+        raise ValueError("本地批次的题库或来源与 M6 公开记录不匹配")
     public = data["rows"]
     if len(saved["rows"]) != len(public) or any(
         any(row[k] != v for k, v in original.items())
@@ -127,7 +132,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", type=Path, help="只读复核本地 M6 逻辑标签句号")
     args = parser.parse_args()
-    baseline = load_baseline()
+    baseline = load_baseline(version=M6_DATASET_VERSION)
     plan = [(n, s.mode, s.question_id, s.input_language, s.target_language)
             for n in (1, 2, 3) for s in expand(baseline, "all")]
     datasets = {name: load(name, plan) for name in ("small", "qwen")}
