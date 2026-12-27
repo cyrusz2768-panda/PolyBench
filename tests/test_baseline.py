@@ -38,6 +38,14 @@ class BaselineTests(unittest.TestCase):
     def test_reformatting_preserves_reviews(self):
         self.assertEqual(self.load(), load_baseline())
 
+    def test_reject_mixed_snapshots(self):
+        with self.assertRaisesRegex(ValueError, "题库版本"):
+            load_baseline(path="data/m2.1/questions.jsonl")
+        with self.assertRaisesRegex(ValueError, "复核记录与题库版本"):
+            load_baseline(review_path="data/reviews.json", version="m2.1")
+        with self.assertRaisesRegex(ValueError, "不支持的题库版本"):
+            load_baseline(version="future")
+
     def test_unbalanced_matrix_with_40_questions(self):
         del self.questions["math-005"]
         self.questions["logic-011"] = {**self.questions["logic-001"], "question_id": "logic-011"}

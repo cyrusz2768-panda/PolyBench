@@ -7,8 +7,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 LANGUAGES = ("zh", "en", "ja", "fr")
-DATASET_VERSION = "m2.1"
-QUESTIONS_PATH = Path("data/questions.jsonl")
+DATASET_VERSION = "m2.2"
+M6_DATASET_VERSION = "m2.1"
+DATASET_DIRS = {DATASET_VERSION: Path("data"), M6_DATASET_VERSION: Path("data/m2.1")}
+QUESTIONS_PATH = DATASET_DIRS[DATASET_VERSION] / "questions.jsonl"
 SCORERS = {
     "math": "percent_change",
     "logic": "entailment",
@@ -92,8 +94,8 @@ def _valid_reference(task, ref):
             and _text(ref["code"]) and type(ref["count"]) is int and ref["count"] >= 0)
 
 
-def _expand(row):
-    if not isinstance(row, dict) or row.get("dataset_version") != DATASET_VERSION:
+def _expand(row, version):
+    if not isinstance(row, dict) or row.get("dataset_version") != version:
         raise ValueError("题库版本不匹配")
     task, qid = row.get("task"), row.get("question_id")
     if not _text(task) or task not in SCORERS or row.get("scorer") != SCORERS[task]:
@@ -110,7 +112,7 @@ def _expand(row):
     digest = question_sha256(row)
     for lang in LANGUAGES:
         yield Sample(
-            dataset_version=DATASET_VERSION, question_id=qid, task=task,
+            dataset_version=version, question_id=qid, task=task,
             input_language=lang, target_language=lang, mode="base",
             prompt=row["prompts"][lang], instruction=row["instructions"][lang],
             scorer=row["scorer"], reference=row["reference"], rationale=row["rationale"],
@@ -118,13 +120,17 @@ def _expand(row):
         )
 
 
-def load_samples(path=QUESTIONS_PATH):
+def load_samples(path=None, *, version=DATASET_VERSION):
     """Load structurally valid questions, including subsets under review."""
+    if version not in DATASET_DIRS:
+        raise ValueError("不支持的题库版本")
+    if path is None:
+        path = DATASET_DIRS[version] / "questions.jsonl"
     samples = {}
     with Path(path).open(encoding="utf-8") as stream:
         for number, line in enumerate(stream, 1):
             try:
-                for sample in _expand(strict_json(line)):
+                for sample in _expand(strict_json(line), version):
                     key = (sample.question_id, sample.input_language)
                     if key in samples:
                         raise ValueError(f"重复题号与语言组合 {key}")

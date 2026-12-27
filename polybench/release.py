@@ -6,7 +6,7 @@ import math
 from pathlib import Path
 
 from . import metrics, report, storage
-from .dataset import DATASET_VERSION, LANGUAGES, SCORERS
+from .dataset import DATASET_DIRS, LANGUAGES, SCORERS
 from .experiments import arm
 from .scoring import Judgment, SCORING_VERSION, Score
 
@@ -35,7 +35,7 @@ def export(db, run_id):
         rows.append(dict(row, status=score.status, answer_class=label, correct=score.correct,
                          compliant=score.compliant, format_ok=decision.format_ok,
                          language=decision.language))
-    return {"schema": 1, "dataset": DATASET_VERSION, "scoring": SCORING_VERSION,
+    return {"schema": 1, "dataset": run["dataset_version"], "scoring": SCORING_VERSION,
             "source": "示例" if run["provider"] == "mock" else "实测",
             "parameters": {key: run[key] for key in PARAMETERS}, "rows": rows}
 
@@ -80,8 +80,8 @@ def _validate_row(row, seen, classes):
 
 
 def replay(payload):
-    if (payload["schema"], payload["dataset"], payload["scoring"]) != (
-            1, DATASET_VERSION, SCORING_VERSION):
+    if (payload["schema"] != 1 or payload["scoring"] != SCORING_VERSION
+            or not isinstance(payload["dataset"], str) or payload["dataset"] not in DATASET_DIRS):
         raise ValueError("请使用对应版本复算")
     cases, seen, classes = [], set(), {}
     for index, row in enumerate(payload["rows"], 1):
