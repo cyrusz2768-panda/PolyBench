@@ -80,6 +80,17 @@ class ReleaseTest(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 release.replay(dict(data, rows=[rows[0], change, *rows[2:]]))
 
+    def test_p2_rejects_relabeled_or_retried_m6_rows(self):
+        from results.p2 import analysis
+        data = json.loads(Path("results/m6/qwen.json").read_text(encoding="utf-8"))
+        plan = [(r["round_no"], r["mode"], r["question_id"], r["input_language"], r["target_language"])
+                for r in data["rows"]]
+        retried = [dict(data["rows"][0], attempts=2), *data["rows"][1:]]
+        for change in (dict(dataset=DATASET_VERSION), dict(source="示例"), dict(rows=retried)):
+            with patch.object(Path, "read_text", return_value=json.dumps(dict(data, **change))):
+                with self.assertRaises(ValueError):
+                    analysis.load("qwen", plan)
+
     def test_formal_report_rejects_wrong_version_or_plan_even_at_552_rows(self):
         from contextlib import redirect_stdout
         import io
