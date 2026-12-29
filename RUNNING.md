@@ -186,3 +186,15 @@ python -m streamlit run dashboard.py --server.address=127.0.0.1 --browser.gather
 4. 运行 `python -m unittest discover -v`。[仪表盘测试](tests/test_dashboard.py)把数学标准值加入临时表，用 SQL 对固定百分比回答独立复算并对照导出，另从 Streamlit 入口点击同一格和返回。
 
 准确率按收到的回答统计。四语一致率与配对指标引用筛选请求关联的同轮完整题组或配对，稳定率只比较所选轮次。单轮时稳定率无数据。详细分母见[评分规范](SCORING.md#运行报告的统计口径)。
+
+## P4 只读重评分
+
+从项目根目录执行。前两条需要本地 M6 原库，输出含版本、规则轨迹和统计，按计划行序定位，不含自由回答。请使用已完成且无并发写入的运行。新建 m2.2 运行可替换路径与运行编号，历史运行保留 m2.1。
+
+```bash
+python3 -m polybench.rescore .polybench/m6-local.sqlite3 real-qwen --scoring m4.1
+python3 -m polybench.rescore .polybench/m6-local.sqlite3 real-qwen --scoring m4.2
+python3 -m results.p4.compare | diff - results/p4/metrics.csv
+```
+
+最后一条仅需公开仓库。查看[原库比对命令](results/p4/README.md)与[私有复核表操作](results/p4/review_protocol.md)。重评分无需模型服务，不修改数据库、历史覆盖或默认仪表盘。

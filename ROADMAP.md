@@ -19,7 +19,21 @@
 | M6 · 本地部署与正式实验 | D17–D20 | 已交付待审阅 | Docker、双模型多轮实验、可复算报告与脱敏结果 |
 | M7 · 流程审查与软件改进 | D21–D23 | ✅ 完成 | [审查提示词](M7_REVIEW_PROMPT.md)、[审查报告](M7_REVIEW.md)、[PR #1](https://github.com/cyrusz2768-panda/PolyBench/pull/1) |
 | M8 · 免费公网演示 | D24–D25 | ✅ 完成 | [在线演示](https://polybench.streamlit.app/) · [访客验收与回退说明](M8.md) · [PR #2](https://github.com/cyrusz2768-panda/PolyBench/pull/2) |
-| M9 · 反馈与发布 | D26 | 待开始 | 根据项目负责人审阅反馈定稿，更新 GitHub README 并发布 v0.1 |
+| M9 · 反馈与发布 | D26 | 等待最终反馈与发布 | 根据项目负责人审阅反馈定稿，更新 GitHub README 并发布 v0.1 |
+
+## 并行任务 P1—P7
+
+M0—M9 保留主阶段编号。并行改进按独立交付物验收，不改变 M8 的公网只读范围。
+
+| 任务 | 状态 | 验收与后续 |
+|---|---|---|
+| P1 仓库整理 | 已完成 | [文档整理 PR](https://github.com/cyrusz2768-panda/PolyBench/pull/3) 随 M8 合入 |
+| P2 实验结果深度分析 | 已完成 | [分层复算与标点敏感性](results/p2/README.md) |
+| P3 四语题库审核 | 已完成 | [日语修订与 m2.2 校验](results/p3/README.md)，保留 m2.1 |
+| P4 自动评分与有效性验证 | 软件与离线复算完成，待人工验收 | [结果与风险](results/p4/README.md)，保留默认 m4.1 |
+| P5 | 后续开展 | 待确认范围和验收标准 |
+| P6 | 后续开展 | 待确认范围和验收标准 |
+| P7 | 后续开展 | 待确认范围和验收标准 |
 
 ## 分支与审查流程
 
@@ -182,3 +196,4 @@ main 主分支
 | M7 合并 | [PR #1](https://github.com/cyrusz2768-panda/PolyBench/pull/1) 已合并为 [a61a275](https://github.com/cyrusz2768-panda/PolyBench/commit/a61a275b750245c102fd677e5e08f54d0132cc1d)，无未解决审查线程，合并基线复跑 74 项通过 | M6 负责人反馈留给 M9 | 从合并提交建立 `codex/m8-deploy` |
 | M8 本地验收 | [只读入口](streamlit_app.py)及[部署记录](M8.md)。Python 3.12 和 3.9 各 78 项通过，中文数学第 1 轮展示、下载均为 1/10 | 免费条件已核实，待管理员登录 Community Cloud 并连接 GitHub | 部署并记录真实 URL、提交和数据版本，完成未登录访客验收 |
 | M8 公网验收 | [PR #3](https://github.com/cyrusz2768-panda/PolyBench/pull/3) 合入 M8，随后同步 P2、P3。[PR #2](https://github.com/cyrusz2768-panda/PolyBench/pull/2) 经复审和预发布验收后合入 main。两个 Python 环境各通过 83 项，Docker 重启和重建、[正式站](https://polybench.streamlit.app/)匿名下钻与下载均通过 | 移动端使用浏览器视口模拟。M6 报告仍待负责人审阅 | 按 [M8 运维说明](M8.md)维护演示，M9 等待审阅反馈 |
+| P4 本地验证 | [版本化评分与对照](results/p4/README.md)，98 项通过，M6、P2、P3 和模拟包复验完成 | 112 条待人审，保留原默认规则 | 核实争议并完成 PR 验收 |
